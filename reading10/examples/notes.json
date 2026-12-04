@@ -1,0 +1,51 @@
+{
+  "claims": [
+    {
+      "kind": "method",
+      "statement": "两套系统在同一组 200 条文献检索查询上评估。",
+      "evidence": [
+        {
+          "locator": "第 2 页 · 方法",
+          "quote": "We evaluated both systems on the same set of 200 document queries."
+        }
+      ]
+    },
+    {
+      "kind": "result",
+      "statement": "在该评估中，调优系统的 Recall@5 为 82%，基线为 76%。",
+      "evidence": [
+        {
+          "locator": "第 4 页 · 表 2",
+          "quote": "Recall@5: tuned system 82%; baseline 76%."
+        }
+      ],
+      "measurements": [
+        {
+          "label": "调优系统的 Recall@5 为",
+          "evidence_label": "tuned system",
+          "value": "82%",
+          "evidence_index": 1
+        },
+        {
+          "label": "基线为",
+          "evidence_label": "baseline",
+          "value": "76%",
+          "evidence_index": 1
+        }
+      ]
+    },
+    {
+      "kind": "limitation",
+      "statement": "查询全部来自同一个机构知识库。",
+      "evidence": [
+        {
+          "locator": "第 5 页 · 局限",
+          "quote": "All queries were drawn from a single institutional repository."
+        }
+      ]
+    }
+  ],
+  "gaps": [
+    "给定摘录未包含查询构建过程，无法判断查询分布。"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "segments": [
+    {
+      "id": "P01",
+      "location": "Results ¶1",
+      "text": "The standard error may fall to 5 ms after normalization in $x_i/y_i$ [2]."
+    }
+  ],
+  "terms": [
+    {
+      "source": "standard error",
+      "target": "标准误"
+    }
+  ]
+}

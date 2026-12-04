@@ -1,0 +1,62 @@
+{
+  "pages": [
+    {
+      "page": 1,
+      "width": 600,
+      "height": 800,
+      "rotation": 0,
+      "blocks": [
+        {
+          "id": "H1",
+          "bbox": [
+            115,
+            45,
+            485,
+            70
+          ],
+          "text": "Experimental setup for a synthetic evaluation"
+        },
+        {
+          "id": "R1",
+          "bbox": [
+            325,
+            110,
+            545,
+            190
+          ],
+          "text": "Right column definition and result with a deliberately long test paragraph."
+        },
+        {
+          "id": "L1",
+          "bbox": [
+            55,
+            105,
+            275,
+            190
+          ],
+          "text": "Left column introduction with the first main paragraph of the synthetic test."
+        },
+        {
+          "id": "R2",
+          "bbox": [
+            325,
+            220,
+            545,
+            310
+          ],
+          "text": "Right column follow-up explanation in the synthetic geometry."
+        },
+        {
+          "id": "L2",
+          "bbox": [
+            55,
+            215,
+            275,
+            310
+          ],
+          "text": "Left column includes the second paragraph before switching to the right column."
+        }
+      ]
+    }
+  ]
+}

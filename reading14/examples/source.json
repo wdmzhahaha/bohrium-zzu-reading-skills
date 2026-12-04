@@ -1,0 +1,17 @@
+{
+  "passages": [
+    {
+      "id": "P1",
+      "document": "synthetic-materials-study",
+      "location": "PDF p.2, Results ¶1",
+      "text": "Under dry laboratory conditions, the coated sample exhibited higher stiffness than the uncoated sample."
+    }
+  ],
+  "documents": [
+    {
+      "id": "synthetic-materials-study",
+      "title": "Synthetic materials study",
+      "version": "example-v1"
+    }
+  ]
+}

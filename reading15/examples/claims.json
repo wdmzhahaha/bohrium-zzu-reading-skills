@@ -1,0 +1,55 @@
+{
+  "entities": [
+    {
+      "id": "E1",
+      "label": "coated sample",
+      "type": "Material",
+      "evidence": [
+        {
+          "passage_id": "P1",
+          "quote": "the coated sample"
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "label": "uncoated sample",
+      "type": "Material",
+      "evidence": [
+        {
+          "passage_id": "P1",
+          "quote": "the uncoated sample"
+        }
+      ]
+    }
+  ],
+  "predicates": [
+    {
+      "id": "higher_stiffness_than",
+      "subject_types": [
+        "Material"
+      ],
+      "object_types": [
+        "Material"
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "subject": "E1",
+      "predicate": "higher_stiffness_than",
+      "object": "E2",
+      "polarity": "affirmed",
+      "scope": "Dry laboratory conditions",
+      "statement": "The coated sample was stiffer than the uncoated sample under dry laboratory conditions.",
+      "confidence_reason": "Directly reported in the results section for the stated conditions.",
+      "evidence": [
+        {
+          "passage_id": "P1",
+          "quote": "Under dry laboratory conditions, the coated sample exhibited higher stiffness than the uncoated sample."
+        }
+      ]
+    }
+  ]
+}

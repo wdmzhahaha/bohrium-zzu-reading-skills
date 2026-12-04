@@ -1,0 +1,17 @@
+{
+  "source_title": "离线文献检索评估（合成示例）",
+  "passages": [
+    {
+      "locator": "第 2 页 · 方法",
+      "text": "We evaluated both systems on the same set of 200 document queries."
+    },
+    {
+      "locator": "第 4 页 · 表 2",
+      "text": "Recall@5: tuned system 82%; baseline 76%."
+    },
+    {
+      "locator": "第 5 页 · 局限",
+      "text": "All queries were drawn from a single institutional repository."
+    }
+  ]
+}
