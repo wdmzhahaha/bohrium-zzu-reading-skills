@@ -1,0 +1,185 @@
+{
+  "case_id": "example-mechanism-not-a-formal-case",
+  "figure": {
+    "kind": "mechanism_diagram",
+    "width_mm": 170,
+    "height_mm": 95,
+    "dpi": 300,
+    "palette": "okabe_ito",
+    "panel": "a",
+    "title": "",
+    "name": "example-mechanism"
+  },
+  "nodes": [
+    {
+      "id": "ifn",
+      "label": "IFN-γ",
+      "kind": "cytokine",
+      "source": "Macrophages exposed to IFN-gamma polarise towards the M1 state.",
+      "source_loc": "excerpt para 1, sentence 1"
+    },
+    {
+      "id": "tlr4",
+      "label": "TLR4",
+      "kind": "receptor",
+      "source": "In this state TLR4 signalling activates NF-kB",
+      "source_loc": "excerpt para 1, sentence 2",
+      "group": "m1"
+    },
+    {
+      "id": "nfkb",
+      "label": "NF-κB",
+      "kind": "transcription factor",
+      "source": "TLR4 signalling activates NF-kB",
+      "source_loc": "excerpt para 1, sentence 2",
+      "group": "m1",
+      "emphasis": true
+    },
+    {
+      "id": "il6",
+      "label": "IL-6",
+      "kind": "cytokine",
+      "source": "which drives transcription of IL-6 and TNF-alpha",
+      "source_loc": "excerpt para 1, sentence 2",
+      "group": "m1"
+    },
+    {
+      "id": "tnf",
+      "label": "TNF-α",
+      "kind": "cytokine",
+      "source": "which drives transcription of IL-6 and TNF-alpha",
+      "source_loc": "excerpt para 1, sentence 2",
+      "group": "m1"
+    },
+    {
+      "id": "jak2",
+      "label": "JAK2",
+      "kind": "kinase",
+      "source": "IL-6 secretion acts on JAK2 in neighbouring cells",
+      "source_loc": "excerpt para 1, sentence 3"
+    },
+    {
+      "id": "stat3",
+      "label": "STAT3",
+      "kind": "transcription factor",
+      "source": "JAK2 phosphorylates STAT3",
+      "source_loc": "excerpt para 1, sentence 3",
+      "group": "fb"
+    },
+    {
+      "id": "socs3",
+      "label": "SOCS3",
+      "kind": "inhibitor",
+      "source": "STAT3 translocation is inhibited by SOCS3",
+      "source_loc": "excerpt para 1, sentence 4",
+      "group": "fb"
+    },
+    {
+      "id": "il10",
+      "label": "IL-10",
+      "kind": "cytokine",
+      "source": "IL-10 released by regulatory T cells suppresses NF-kB",
+      "source_loc": "excerpt para 1, sentence 5"
+    }
+  ],
+  "edges": [
+    {
+      "from": "tlr4",
+      "to": "nfkb",
+      "type": "activation",
+      "source": "TLR4 signalling activates NF-kB, which drives transcription of IL-6 and TNF-alpha.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "nfkb",
+      "to": "il6",
+      "type": "activation",
+      "label": "transcription",
+      "source": "TLR4 signalling activates NF-kB, which drives transcription of IL-6 and TNF-alpha.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "nfkb",
+      "to": "tnf",
+      "type": "activation",
+      "source": "TLR4 signalling activates NF-kB, which drives transcription of IL-6 and TNF-alpha.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "il6",
+      "to": "jak2",
+      "type": "activation",
+      "source": "IL-6 secretion acts on JAK2 in neighbouring cells, and JAK2 phosphorylates STAT3.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "jak2",
+      "to": "stat3",
+      "type": "activation",
+      "label": "phosphorylation",
+      "source": "IL-6 secretion acts on JAK2 in neighbouring cells, and JAK2 phosphorylates STAT3.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "socs3",
+      "to": "stat3",
+      "type": "inhibition",
+      "source": "STAT3 translocation is inhibited by SOCS3, which is itself induced by STAT3, forming a negative feedback loop.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "stat3",
+      "to": "socs3",
+      "type": "activation",
+      "source": "STAT3 translocation is inhibited by SOCS3, which is itself induced by STAT3, forming a negative feedback loop.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "il10",
+      "to": "nfkb",
+      "type": "inhibition",
+      "source": "IL-10 released by regulatory T cells suppresses NF-kB activity in the same population.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    }
+  ],
+  "groups": [
+    {
+      "id": "m1",
+      "label": "M1 programme",
+      "contains": [
+        "tlr4",
+        "nfkb",
+        "il6",
+        "tnf"
+      ],
+      "source": "the M1 programme contains TLR4, NF-kB, IL-6 and TNF-alpha"
+    },
+    {
+      "id": "fb",
+      "label": "Negative feedback",
+      "contains": [
+        "stat3",
+        "socs3"
+      ],
+      "source": "the feedback module contains STAT3 and SOCS3"
+    }
+  ],
+  "legend": [
+    {
+      "type": "activation",
+      "label": "activates"
+    },
+    {
+      "type": "inhibition",
+      "label": "inhibits"
+    }
+  ]
+}

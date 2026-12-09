@@ -1,0 +1,74 @@
+{
+  "$comment": "figure_spec.json contract for source-bound-schematic-forge v1.2.0. Fill every field marked required; omit optional ones rather than inventing values.",
+  "case_id": "<string, required: copy the case_id from /input/case.json>",
+  "figure": {
+    "kind": "relationship_schematic | mechanism_diagram | pathway | workflow | apparatus_route | source_value_chart | graphical_abstract",
+    "name": "<string, optional: output file stem, defaults to case_id>",
+    "width_mm": "number, printed width; 85 single column, 120 one-and-a-half, 180 double",
+    "height_mm": "number, minimum height; auto_height expands it when content needs more",
+    "auto_height": "boolean, default true",
+    "dpi": "integer, 300 for review, 600 for line art submission",
+    "palette": "okabe_ito | greys | journal_default",
+    "panel": "<string, optional: panel letter such as a>",
+    "title": "<string, optional: keep empty when the journal caption carries the title>",
+    "margin_mm": "number, optional, default 10"
+  },
+  "nodes": [
+    {
+      "id": "<string, required, unique>",
+      "label": "<string, required, drawn verbatim>",
+      "kind": "<string: protein | gene | cytokine | receptor | cell | compartment | step | instrument | process>",
+      "source": "<string, required: verbatim quote from the material>",
+      "source_loc": "<string: page/paragraph/line as printed in the source>",
+      "group": "<string, optional: id of a declared group>",
+      "role": "node | panel",
+      "emphasis": "boolean, optional: mark the mechanism's central entity",
+      "width_mm": "number, optional: preferred box width",
+      "label_variant_ok": "boolean, optional: set only when a deliberate paraphrase is required",
+      "stage": "optional nonnegative integer; use only for established stages"
+    }
+  ],
+  "edges": [
+    {
+      "from": "<node id, required>",
+      "to": "<node id, required>",
+      "type": "activation | promotion | transport | sequence | flow | inhibition | repression | binding | association | containment | membership | catalysis | conversion | modification",
+      "label": "<string, optional: short verbatim wording on the arrow>",
+      "source": "<string, required: verbatim quote that states this relation and its direction>",
+      "source_loc": "source page or passage",
+      "rationale": "how the quote supports type and direction",
+      "interpretation": "direct evidence, author-proposed, or inferred"
+    }
+  ],
+  "groups": [
+    {
+      "id": "<string, required>",
+      "label": "<string, drawn at the group's top-left corner>",
+      "contains": [
+        "<node id>",
+        "..."
+      ],
+      "source": "<string: quote that establishes the grouping>"
+    }
+  ],
+  "legend": [
+    {
+      "type": "<relation type used in edges>",
+      "label": "<legend wording, verbatim where the source provides one>"
+    }
+  ],
+  "data": [
+    {
+      "label": "<category, required>",
+      "value": "<number or string, required>",
+      "unit": "<string>",
+      "source": "<string>"
+    }
+  ],
+  "change_log": [
+    {
+      "step": "compile | edit",
+      "detail": "<what changed and why>"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "case_id": "example-route-not-a-formal-case",
+  "figure": {
+    "kind": "apparatus_route",
+    "name": "example-apparatus-route",
+    "width_mm": 160,
+    "height_mm": 90,
+    "dpi": 300,
+    "palette": "okabe_ito",
+    "panel": "a"
+  },
+  "nodes": [
+    {
+      "id": "feed",
+      "label": "Feed reservoir",
+      "kind": "component",
+      "source": "feed reservoir (50 mL)",
+      "source_loc": "methods 2.1",
+      "stage": 0
+    },
+    {
+      "id": "pump",
+      "label": "Syringe pump\n1.0 mL/min",
+      "kind": "instrument",
+      "source": "syringe pump at 1.0 mL/min",
+      "source_loc": "methods 2.1",
+      "stage": 1
+    },
+    {
+      "id": "reactor",
+      "label": "Packed-bed reactor\n60 °C",
+      "kind": "reactor",
+      "source": "packed-bed reactor held at 60 C",
+      "source_loc": "methods 2.2",
+      "emphasis": true,
+      "stage": 2
+    },
+    {
+      "id": "sampler",
+      "label": "Inline sampler",
+      "kind": "component",
+      "source": "an inline sampler draws 0.2 mL every 10 min",
+      "source_loc": "methods 2.3",
+      "stage": 3
+    },
+    {
+      "id": "hplc",
+      "label": "HPLC\nUV 254 nm",
+      "kind": "instrument",
+      "source": "analysis on an HPLC with UV detection at 254 nm",
+      "source_loc": "methods 2.4",
+      "label_variant_ok": true,
+      "stage": 4
+    },
+    {
+      "id": "analysis",
+      "label": "Conversion curve",
+      "kind": "output",
+      "source": "conversion plotted against time on stream",
+      "source_loc": "results 3.1",
+      "label_variant_ok": true,
+      "stage": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": "feed",
+      "to": "pump",
+      "type": "flow",
+      "source": "The rig consisted of a feed reservoir (50 mL) connected to a syringe pump delivering 1.0 mL/min into a packed-bed reactor held at 60 C.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "pump",
+      "to": "reactor",
+      "type": "flow",
+      "label": "1.0 mL/min",
+      "source": "The rig consisted of a feed reservoir (50 mL) connected to a syringe pump delivering 1.0 mL/min into a packed-bed reactor held at 60 C.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "reactor",
+      "to": "sampler",
+      "type": "flow",
+      "source": "Effluent passed through an inline sampler that draws 0.2 mL every 10 min and injects it into an HPLC with UV detection at 254 nm.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "sampler",
+      "to": "hplc",
+      "type": "sequence",
+      "label": "0.2 mL/10 min",
+      "source": "Effluent passed through an inline sampler that draws 0.2 mL every 10 min and injects it into an HPLC with UV detection at 254 nm.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    },
+    {
+      "from": "hplc",
+      "to": "analysis",
+      "type": "sequence",
+      "source": "Peak areas were converted to conversion and plotted against time on stream.",
+      "source_loc": "source-excerpt.md, main paragraph",
+      "interpretation": "source-supported"
+    }
+  ],
+  "groups": [
+    {
+      "id": "sample",
+      "label": "Sample handling",
+      "contains": [
+        "feed",
+        "pump",
+        "sampler"
+      ],
+      "source": "sample handling section"
+    },
+    {
+      "id": "detect",
+      "label": "Detection",
+      "contains": [
+        "hplc"
+      ],
+      "source": "detection section"
+    }
+  ],
+  "legend": [
+    {
+      "type": "flow",
+      "label": "sample / energy path"
+    },
+    {
+      "type": "sequence",
+      "label": "stage order"
+    }
+  ]
+}

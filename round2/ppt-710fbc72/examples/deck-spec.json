@@ -1,0 +1,83 @@
+{
+  "case_id": "example-template-not-a-formal-case",
+  "deck": {
+    "name": "example-template-fit",
+    "title": "Nitrate-to-ammonia on a coated electrode",
+    "subtitle": "Group meeting, 12 min",
+    "author": "Example author",
+    "theme": "graphite",
+    "aspect": "4:3",
+    "template": {
+      "aspect": "4:3",
+      "theme": "graphite",
+      "min_body_pt": 14
+    }
+  },
+  "slides": [
+    {
+      "layout": "title",
+      "title": "Nitrate-to-ammonia on a coated electrode",
+      "bullets": [
+        "Group meeting, 12 min",
+        "Example author, 2026"
+      ],
+      "notes": "One sentence: this talk covers the electrode, the selectivity and the stability.",
+      "evidence": []
+    },
+    {
+      "layout": "bullets",
+      "kicker": "Motivation",
+      "title": "Nitrate reduction needs selectivity, not only activity",
+      "bullets": [
+        "Bare electrodes reach 48% faradaic efficiency towards ammonia",
+        "Competing hydrogen evolution consumes the remaining charge"
+      ],
+      "evidence": [
+        "48% faradaic efficiency on the bare electrode"
+      ],
+      "notes": "State the gap: activity is not the bottleneck, selectivity is."
+    },
+    {
+      "layout": "bullets",
+      "kicker": "Result",
+      "title": "The coated electrode reaches 92% faradaic efficiency",
+      "bullets": [
+        "Coating shifts the product distribution towards ammonia",
+        "Operating potential is -0.8 V versus the reference",
+        "92% faradaic efficiency measured in the same cell"
+      ],
+      "evidence": [
+        "92% faradaic efficiency towards ammonia",
+        "nitrate reduction at -0.8 V"
+      ],
+      "notes": "Give the number, the potential and the comparison before the mechanism."
+    },
+    {
+      "layout": "bullets",
+      "kicker": "Stability",
+      "title": "Selectivity holds for 100 h of operation",
+      "bullets": [
+        "No loss of selectivity over 100 h",
+        "Same electrolyte, same cell"
+      ],
+      "evidence": [
+        "operated stably for 100 h"
+      ],
+      "notes": "Stability is the claim reviewers probe; keep the conditions explicit."
+    },
+    {
+      "layout": "bullets",
+      "kicker": "Takeaway",
+      "title": "Coating turns a 48% electrode into a 92% one",
+      "bullets": [
+        "One design change, two-fold selectivity gain",
+        "Open question: the coating's active site"
+      ],
+      "evidence": [
+        "92% faradaic efficiency towards ammonia",
+        "48% faradaic efficiency on the bare electrode"
+      ],
+      "notes": "Close with the single number the audience should remember."
+    }
+  ]
+}

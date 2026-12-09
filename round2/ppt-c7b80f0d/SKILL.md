@@ -1,0 +1,83 @@
+---
+name: paper-to-deck-forge
+description: Turn a supplied paper into an editable, evidence-mapped academic deck (论文转学术PPT). Use when a case asks for a talk built from a paper PDF: a claim-per-slide structure, numbers with units taken from the paper, one evidence quote per content slide, speaker notes for each slide, and a real .pptx plus rendered previews. Never invents results the paper does not report; unresolved claims go to uncertainty.
+---
+
+# Paper to deck forge
+
+The deck is generated from a JSON spec, so every slide is a claim, every claim points at a
+quote, and the .pptx is rebuilt from the spec rather than hand-patched. That is what makes
+"evidence mapping" and "follow-up edits" cheap.
+
+## Competition execution
+
+Read `/input/case.json`, `/input/task.md`, then the actual paper under `/input`. Work in
+`/app/work`, deliver to `/app/output`. `result.json` keeps every `output_contract` key.
+
+1. `python scripts/deck.py brief --case /input/case.json --material-dir /input` prints the
+   contract, the material list and an excerpt. Read the whole paper, including tables and
+   captions.
+2. Write `deck_spec.json`: `deck` (title, subtitle, author, theme) and `slides[]`. Each
+   content slide is one sentence claim, 2-4 bullets, at least one `evidence` quote copied
+   **verbatim from the paper**, and `notes` for the speaker.
+3. Build:
+
+       python scripts/deck.py build --spec /app/work/deck_spec.json --out /app/output \
+           --case /input/case.json --source /input/<paper files>
+
+   Writes `<name>.pptx`, per-slide PNG previews, a preview PDF, `deck_spec.json` and
+   `result.json`.
+4. Editing an existing deck is a spec edit plus a rebuild:
+
+       python scripts/deck.py edit --spec /app/work/deck_spec.json \
+           --set "slide:3.title=New claim" --set "slide:3.bullets=A|B" --build --out /app/output
+
+## Talk rules that decide the score
+
+- One claim per slide, written as a sentence, not a topic label ("Selectivity holds for
+  100 h", not "Stability").
+- Numbers keep the paper's unit and precision; a value the paper does not state is omitted.
+- Evidence is verbatim: paraphrase in the bullet, quote in `evidence`. The check reports an
+  evidence line that cannot be found in the material.
+- Notes carry the sentence you would actually say, 1-3 lines; they are part of the
+  deliverable, not decoration.
+- Bullets: at most 6 per slide, body >= 14 pt (18 pt preferred), title >= 20 pt.
+- The title slide's first bullet is the venue/session, the second is presenter and date.
+- Build the talk order from the argument (motivation → result → support → takeaway), not
+  from the paper's section order; a paper's methods section rarely belongs third.
+
+## Verification and honesty
+
+`result.json` reports `status`, per-check detail, `provenance` (one row per slide with its
+claims and evidence), `uncertainty` and `change_log`. If a figure's numbers exist only in
+an image, say so in `uncertainty` instead of reading them off approximately. Preview files
+are real renders of the same layout model; they are not screenshots of PowerPoint.
+
+## Minimal synthetic example
+
+    python scripts/deck.py build --spec examples/deck-spec.json \
+        --out /tmp/example --source examples/paper-excerpt.md
+
+`examples/deck-spec.json` is a synthetic five-slide deck over a four-sentence abstract. The
+output is an **illustrative example only**.
+
+## If the extraction stalls
+
+Do not leave `/app/output` empty. Run the built-in fallback, which builds a deck from the
+case's outline, or from verbatim source sentences when no outline exists, and marks the
+result `partial`:
+
+    python scripts/deck.py auto --case /input/case.json --out /app/output
+
+The fallback is reviewable, not authoritative: say in the reply that it is a partial draft.
+
+## Implementation reference
+
+[Paper2Slides](https://github.com/HKUDS/Paper2Slides) separates paper reading,
+evidence selection, presentation planning, and generation. Start with `brief`
+and inspect the page-indexed source. Build an evidence inventory before writing
+slide text. Assign results to the strongest figure or table, report the
+comparison and units separately from interpretation, and give limitations a
+distinct slide when the case permits. Record `evidence_locs` alongside short
+exact `evidence` quotations. When the case supplies an editable PPTX template,
+inspect and fill native placeholders using `scripts/native_pptx.py`.

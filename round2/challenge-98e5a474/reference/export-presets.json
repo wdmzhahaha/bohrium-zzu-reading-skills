@@ -1,0 +1,21 @@
+{
+  "schema_version": "export-presets/v1",
+  "note": "Values below follow common journal artwork requirements; confirm the target journal's own guide before submission, and record any deviation in result.json uncertainty.",
+  "presets": {
+    "single_column": {"width_mm": 85, "dpi_review": 300, "dpi_line_art": 600, "min_font_pt": 5.0, "min_line_pt": 0.25},
+    "one_and_half_column": {"width_mm": 120, "dpi_review": 300, "dpi_line_art": 600, "min_font_pt": 6.0, "min_line_pt": 0.25},
+    "double_column": {"width_mm": 180, "dpi_review": 300, "dpi_line_art": 600, "min_font_pt": 7.0, "min_line_pt": 0.25}
+  },
+  "checks_applied_by_tool": [
+    "PNG pixel width equals width_mm / 25.4 * dpi within 2 px",
+    "PDF embeds TrueType font streams so text stays selectable",
+    "SVG keeps one group per entity and one text node per label line",
+    "legend lists every relation type actually drawn"
+  ],
+  "checks_to_do_by_hand": [
+    "arrow direction and hierarchy against the source sentence",
+    "colour separates categories for deuteranopia and protanopia",
+    "smallest label still legible at final print size",
+    "units and decimal places match the source table"
+  ]
+}

@@ -1,0 +1,179 @@
+"""Inspect and edit native PowerPoint packages using python-pptx when available."""
+
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+def presentation(path):
+    try:
+        from pptx import Presentation
+    except ImportError as exc:
+        raise ValueError("native PPTX editing requires python-pptx in the runtime") from exc
+    return Presentation(str(path))
+
+
+def describe(deck):
+    return {"size_emu": [int(deck.slide_width), int(deck.slide_height)],
+            "masters": [{"layouts": [
+                {"name": layout.name, "placeholders": [
+                    {"index": p.placeholder_format.idx, "name": p.name,
+                     "type": int(p.placeholder_format.type),
+                     "box_emu": [int(p.left), int(p.top), int(p.width), int(p.height)]}
+                    for p in layout.placeholders]}
+                for layout in master.slide_layouts]}
+                for master in deck.slide_masters],
+            "slides": [{"index": i, "layout": slide.slide_layout.name, "shapes": [
+                {"id": shape.shape_id, "name": shape.name, "text": shape.text}
+                for shape in slide.shapes if shape.has_text_frame]}
+                for i, slide in enumerate(deck.slides, 1)]}
+
+
+def add_template_slide(deck, item):
+    layouts = [layout for master in deck.slide_masters for layout in master.slide_layouts]
+    name = item.get("template_layout")
+    if name:
+        candidates = [layout for layout in layouts if layout.name == name]
+    else:
+        wants_title = item.get("layout") == "title"
+        candidates = [layout for layout in layouts if any(
+            int(p.placeholder_format.type) in ({4} if wants_title else {2, 7})
+            for p in layout.placeholders)]
+    if not candidates or (name and len(candidates) != 1):
+        raise ValueError(f"select an unambiguous template layout for {item.get('title')!r}")
+    slide = deck.slides.add_slide(candidates[0])
+    title = slide.shapes.title
+    if title is None:
+        raise ValueError(f"layout {slide.slide_layout.name!r} has no title placeholder")
+    title.text = str(item.get("title") or "")
+    bullets = [str(b) for b in item.get("bullets") or [] if b]
+    body = next((p for p in slide.placeholders if int(p.placeholder_format.type) in {2, 4, 7}), None)
+    if bullets and body is None:
+        raise ValueError(f"layout {slide.slide_layout.name!r} has no editable body placeholder")
+    if bullets:
+        body.text_frame.clear()
+        for i, bullet in enumerate(bullets):
+            para = body.text_frame.paragraphs[0] if not i else body.text_frame.add_paragraph()
+            para.text = bullet
+        if item.get("body_size"):
+            from pptx.util import Pt
+            for para in body.text_frame.paragraphs:
+                para.font.size = Pt(float(item["body_size"]))
+    notes = [str(item.get("notes") or "")]
+    notes.extend(str(e) for e in item.get("evidence") or [])
+    slide.notes_slide.notes_text_frame.text = "\n".join(line for line in notes if line)
+
+
+def apply_edits(deck, operations):
+    """Replace an exact editable shape's text while retaining its shape and layout."""
+    reports = []
+    for edit in operations:
+        index = int(edit["slide"])
+        if not 1 <= index <= len(deck.slides):
+            raise ValueError(f"slide {index} is out of range")
+        slide = deck.slides[index - 1]
+        targets = [shape for shape in slide.shapes if shape.has_text_frame
+                   and shape.shape_id == int(edit["shape_id"])]
+        if len(targets) != 1:
+            raise ValueError(f"slide {index} has no editable shape {edit['shape_id']}")
+        shape = targets[0]
+        before = shape.text
+        if before != edit["before"]:
+            raise ValueError(f"slide {index}, shape {shape.shape_id}: starting text differs")
+        after = str(edit["after"])
+        if before == after:
+            raise ValueError(f"slide {index}, shape {shape.shape_id}: edit changes nothing")
+        # Reuse matching text runs when the exact match is contained in one run.
+        runs = [run for paragraph in shape.text_frame.paragraphs for run in paragraph.runs]
+        if len(runs) == 1 and len(shape.text_frame.paragraphs) == 1 and "\n" not in after:
+            runs[0].text = after
+        else:
+            shape.text = after
+        reports.append({"slide": index, "shape_id": shape.shape_id, "before": before,
+                        "after": after, "evidence": edit.get("evidence"),
+                        "layout": slide.slide_layout.name})
+    return reports
+
+
+def copy_master_report(before, after):
+    return {"size_unchanged": before["size_emu"] == after["size_emu"],
+            "master_layouts_unchanged": before["masters"] == after["masters"],
+            "slide_layouts": [item["layout"] for item in after["slides"]]}
+
+
+def render_preview(path):
+    binary = shutil.which("soffice") or shutil.which("libreoffice")
+    if not binary:
+        return None
+    with tempfile.TemporaryDirectory() as temp:
+        profile = Path(temp, "profile").resolve().as_uri()
+        proc = subprocess.run([binary, f"-env:UserInstallation={profile}", "--headless",
+                               "--convert-to", "pdf", "--outdir", str(path.parent), str(path)],
+                              capture_output=True, timeout=90)
+    pdf = path.with_suffix(".pdf")
+    return pdf.name if proc.returncode == 0 and pdf.is_file() and pdf.stat().st_size else None
+
+
+def cli():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in ("inspect", "adapt", "edit"):
+        sub = commands.add_parser(command)
+        sub.add_argument("original", type=Path)
+        if command != "inspect":
+            sub.add_argument("--spec", type=Path, required=True)
+            sub.add_argument("--out", type=Path, required=True)
+            sub.add_argument("--case", type=Path)
+    args = parser.parse_args()
+    deck = presentation(args.original)
+    before = describe(deck)
+    if args.command == "inspect":
+        print(json.dumps(before, indent=2, ensure_ascii=False))
+        return
+    spec = json.loads(args.spec.read_text(encoding="utf-8"))
+    changes = []
+    if args.command == "adapt":
+        # Remove only the template's example slides. Keep its master and layout parts.
+        slide_ids = deck.slides._sldIdLst
+        for slide_id in list(slide_ids):
+            deck.part.drop_rel(slide_id.rId)
+            slide_ids.remove(slide_id)
+        for item in spec["slides"]:
+            add_template_slide(deck, item)
+        if not len(deck.slides):
+            raise ValueError("at least one slide is required")
+    else:
+        changes = apply_edits(deck, spec["edits"])
+        if not changes:
+            raise ValueError("at least one edit is required")
+    args.out.mkdir(parents=True, exist_ok=True)
+    output = args.out / "presentation.pptx"
+    if output.resolve() == args.original.resolve():
+        raise ValueError("choose an output directory distinct from the original")
+    deck.save(str(output))
+    after = describe(presentation(output))
+    report = copy_master_report(before, after)
+    preview = render_preview(output)
+    case = json.loads(args.case.read_text(encoding="utf-8")) if args.case else {}
+    provenance = changes if changes else [{"slide": i, "evidence": slide.get("evidence") or []}
+                                           for i, slide in enumerate(spec["slides"], 1)]
+    outputs = {"pptx": output.name, "preview_pdf": preview}
+    uncertainty = [] if preview else ["Render the native PPTX with the provided office renderer for inspection."]
+    contract = case.get("output_contract") or {}
+    supplied = spec.get("output_contract") or {}
+    result = {"case_id": case.get("case_id") or case.get("id") or spec.get("case_id"),
+              "status": "partial" if uncertainty else "complete", "outputs": outputs,
+              "template": report, "provenance": provenance,
+              "change_log": changes, "uncertainty": uncertainty,
+              "output_contract": {key: supplied.get(key, value) for key, value in contract.items()}}
+    (args.out / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    try:
+        cli()
+    except (ValueError, KeyError, OSError) as error:
+        raise SystemExit(str(error))
