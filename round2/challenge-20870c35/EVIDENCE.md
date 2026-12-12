@@ -1,42 +1,72 @@
-# Example-run evidence — challenge-20870c35
+# Synthetic example verification
 
-These artefacts come from the synthetic example in `examples/`. They are **illustrative,
-not official case results**: the platform supplies the real fixed cases at evaluation time.
+Input: examples/deck-spec.json
+The invocation is in SKILL.md. These results are illustrative and use synthetic source material.
+The local run also exercised a separate case identifier and an additional structured output field.
 
-## Commands actually run
+## Example output
 
-```
-    python scripts/deck.py build --spec examples/deck-spec.json --out /app/output --source <material>
-```
+~~~json
+{
+  "outputs": {
+    "pptx": "example-talk-plan.pptx",
+    "preview_pdf": "example-talk-plan-preview.pdf",
+    "preview_png": [
+      "example-talk-plan-preview-01.png",
+      "example-talk-plan-preview-02.png",
+      "example-talk-plan-preview-03.png",
+      "example-talk-plan-preview-04.png",
+      "example-talk-plan-preview-05.png"
+    ],
+    "presentation_plan": "presentation_plan.json"
+  },
+  "checks": [
+    {
+      "check": "evidence_coverage",
+      "status": "pass",
+      "detail": "every content slide carries at least one evidence reference"
+    },
+    {
+      "check": "speaker_notes",
+      "status": "pass",
+      "detail": "every slide has speaker notes"
+    },
+    {
+      "check": "text_fit",
+      "status": "pass",
+      "detail": "bullets fit the body area at the declared size"
+    },
+    {
+      "check": "type_floor",
+      "status": "pass",
+      "detail": "body >= 14 pt, title >= 20 pt for projection"
+    },
+    {
+      "check": "evidence_provenance",
+      "status": "pass",
+      "detail": "every evidence line appears in the supplied material"
+    },
+    {
+      "check": "preview",
+      "status": "pass",
+      "detail": "6 preview files rendered"
+    },
+    {
+      "check": "time_budget",
+      "status": "pass",
+      "detail": "planned 12.0 min against a 12.0 min slot"
+    },
+    {
+      "check": "pptx_readback",
+      "status": "pass",
+      "detail": "5 slides reopened in presentation order"
+    }
+  ],
+  "status": "partial",
+  "uncertainty": [
+    "Layout preview only. Office rendering unavailable or failed."
+  ]
+}
+~~~
 
-## Checks reported by the tool for that run
-
-| check | status | detail |
-|---|---|---|
-| `evidence_coverage` | pass | every content slide carries at least one evidence reference |
-| `speaker_notes` | pass | every slide has speaker notes |
-| `text_fit` | pass | bullets fit the body area at the declared size |
-| `type_floor` | pass | body >= 14 pt, title >= 20 pt for projection |
-| `evidence_provenance` | pass | every evidence line appears in the supplied material |
-| `preview` | pass | 6 slide previews rendered |
-| `time_budget` | pass | planned 11.0 min against a 12.0 min slot |
-
-## Artefacts in this package
-
-- `examples/expected/example-talk-plan-preview-01.png` — 41021 bytes, sha256 46d510446ab3
-- `examples/expected/example-talk-plan-preview.pdf` — 47260 bytes, sha256 b7e4fb2291f3
-- `examples/expected/example-talk-plan.pptx` — 15809 bytes, sha256 2ac8172e6828
-- `examples/expected/result.json` — 4239 bytes, sha256 2a2edb633da6
-- `scripts/deck.py` — 23492 bytes, sha256 eee27977f4e6
-
-## Comparison protocol
-
-The case's official whiteboard is supplied by the platform, so no baseline is fabricated
-here. To reproduce a fair with/without comparison, run the same example spec twice — once
-through the normal path and once with the checks disabled (`--naive` behaviour is the
-one-column stacking used inside the layout tests) — and compare the check table above:
-overlap, edge-collision and text-fit counts are the quality axis; the number of commands to
-reach a passing table is the efficiency axis. Report both, never an invented score.
-
-Status of this example run: `complete`.
-
+The automated build used the fallback layout preview. A separate WPS check opened the exported PPTX, rendered all five slides and measured text height against each shape. The final sample had no vertical overflow greater than 2 pt.

@@ -21,6 +21,9 @@ from paper_evidence import extract_candidates
 from pdf_fallback import indexed_excerpt, pdf_text, source_materials
 
 import pptxforge
+from deck_audit import audit
+from delivery import finalize
+from native_pptx import render_preview
 
 TOOL_VERSION = "1.1.0"
 
@@ -132,7 +135,7 @@ def check_deck(lay, spec, source_text, preview):
                     "from the case input instead")
 
     if preview["written"]:
-        add("preview", "pass", "%d slide previews rendered" % len(preview["written"]))
+        add("preview", "pass", "%d preview files rendered" % len(preview["written"]))
     else:
         add("preview", "partial", "preview renderer unavailable: %s"
             % "; ".join(preview["notes"]) or "unknown")
@@ -170,10 +173,10 @@ def check_plan(lay, spec, pptx_path=None):
     deck = spec.get("deck") or {}
     minutes = deck.get("duration_min")
     planned = [float(s.get("minutes") or 0) for s in (spec.get("slides") or [])]
-    if minutes and any(planned):
+    if minutes:
         total = sum(planned)
         extra.append({"check": "time_budget",
-                      "status": "pass" if abs(total - float(minutes)) <= 1.0 else "partial",
+                      "status": "pass" if abs(total - float(minutes)) <= 0.05 and all(v > 0 for v in planned) else "partial",
                       "detail": "planned %0.1f min against a %0.1f min slot"
                                 % (total, float(minutes))})
     template = deck.get("template") or {}
@@ -238,7 +241,7 @@ def cmd_brief(args):
             "Read the material and decide the argument: one claim per content slide, in the "
             "order the talk needs, not the order of the paper.",
             "Write deck_spec.json with evidence per slide and notes per slide.",
-            "Run: python scripts/deck.py build --spec deck_spec.json --out /app/output "
+            "Run: python /skills/weekly-skill/scripts/deck.py build --spec deck_spec.json --out /app/output "
             "--case /input/case.json --source <material files>",
         ],
     }, ensure_ascii=False, indent=2))
@@ -256,15 +259,30 @@ def cmd_build(args):
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     case = load_json(args.case) if args.case and Path(args.case).exists() else {}
-    case_id = str(spec.get("case_id") or case.get("case_id") or case.get("id") or "deck")
+    case_id = str(case.get("case_id") or case.get("id") or spec.get("case_id") or "deck")
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", str((spec.get("deck") or {}).get("name") or case_id)).strip(".-") or "deck"
     sources = [Path(p) for p in (args.source or [])]
     source_text = collect_text(sources)
 
     pptx_path = str(outdir / (stem + ".pptx"))
     pptxforge.write_pptx(lay, pptx_path)
-    preview = pptxforge.write_preview(lay, str(outdir / (stem + "-preview")),
-                                      str(outdir / (stem + "-preview.pdf")))
+    preview_pdf = outdir / (stem + "-preview.pdf")
+    native_pdf = render_preview(Path(pptx_path))
+    if native_pdf:
+        import shutil
+        import subprocess
+        (outdir / native_pdf).replace(preview_pdf)
+        preview = {"written": [str(preview_pdf)], "notes": []}
+        if shutil.which("pdftoppm"):
+            try:
+                subprocess.run(["pdftoppm", "-png", "-r", "130", str(preview_pdf),
+                                str(outdir / (stem + "-preview"))], check=True, timeout=100)
+                preview["written"].extend(str(p) for p in outdir.glob(stem + "-preview-*.png"))
+            except (OSError, subprocess.SubprocessError):
+                preview["notes"].append("PDF rendered, raster extraction failed")
+    else:
+        preview = pptxforge.write_preview(lay, str(outdir / (stem + "-preview")), str(preview_pdf))
+        preview["notes"].append("Layout preview only. Office rendering unavailable or failed.")
     Path(outdir / "deck_spec.json").write_text(
         json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -291,7 +309,7 @@ def cmd_build(args):
     contract = case.get("output_contract") or case.get("outputContract") or {}
     filled, unmapped = fill_contract(contract, {
         "deck": Path(pptx_path).name,
-        "preview_pdf": Path(str(outdir / (stem + "-preview.pdf"))).name,
+        "preview_pdf": preview_pdf.name if preview_pdf.is_file() else None,
         "preview_png": sorted(p.name for p in outdir.glob(stem + "-preview-*.png")),
         "provenance": provenance, "uncertainty": uncertainty, "status": status,
         "notes": preview["notes"],
@@ -303,7 +321,7 @@ def cmd_build(args):
         "schema_version": "academic-deck/v1", "tool_version": TOOL_VERSION,
         "case_id": case_id, "status": status, "checks": checks,
         "outputs": {"pptx": Path(pptx_path).name,
-                    "preview_pdf": Path(str(outdir / (stem + "-preview.pdf"))).name,
+                    "preview_pdf": preview_pdf.name if preview_pdf.is_file() else None,
                     "preview_png": sorted(p.name for p in outdir.glob(stem + "-preview-*.png"))},
         "sources": [p.name for p in sources],
         "output_contract": filled, "provenance": provenance,
@@ -315,6 +333,10 @@ def cmd_build(args):
                     "bullets": len(s["bullets"]), "evidence": s["evidence"]}
                    for s in lay.slides],
     }
+    result["preview_method"] = "office" if native_pdf else "layout"
+    audit(result, spec, case, outdir, sources)
+    finalize(result, case, spec, outdir)
+    status = result["status"]
     (outdir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
                                         encoding="utf-8")
     print(json.dumps({"status": status,
@@ -371,14 +393,15 @@ def cmd_auto(args):
     materials = source_materials(material_dir, case_path, {".pdf", ".txt", ".md", ".csv", ".tsv", ".json", ".pptx"})
     text = collect_text(materials)
 
+    template = case.get("template") if isinstance(case.get("template"), dict) else {}
     spec = {"case_id": case.get("case_id") or case.get("id") or "case",
             "deck": {"name": "auto-deck",
                      "title": str(case.get("title") or case.get("question") or "Untitled talk"),
                      "subtitle": str(case.get("venue") or ""),
                      "author": str(case.get("author") or ""),
-                     "theme": str((case.get("template") or {}).get("theme") or "science_blue"),
+                     "theme": str(template.get("theme") or "science_blue"),
                      "duration_min": case.get("duration_min"),
-                     "aspect": str((case.get("template") or {}).get("aspect") or "16:9")},
+                     "aspect": str(template.get("aspect") or "16:9")},
             "slides": [], "change_log": []}
 
     outline = case.get("outline") or case.get("slides")
@@ -430,6 +453,7 @@ def cmd_auto(args):
         total = sum(weights)
         for slide, weight in zip(spec["slides"], weights):
             slide["minutes"] = round(duration * weight / total, 3)
+    spec["draft"] = True
     spec["change_log"].append({"step": "auto", "detail": "deck derived from " + origin})
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -449,6 +473,24 @@ def cmd_auto(args):
         result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2),
                                encoding="utf-8")
     return code
+
+
+
+def cmd_import(args):
+    """Start from the supplied template or starting deck instead of a blank slate."""
+    import pptx_in
+    spec = pptx_in.spec_from_pptx(args.pptx, args.title)
+    spec["case_id"] = args.case_id or ""
+    out = Path(args.spec_out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"status": "imported", "spec": str(out),
+                      "slides": len(spec["slides"]),
+                      "theme": spec["deck"]["theme"],
+                      "aspect": spec["deck"]["aspect"],
+                      "template_kept": sorted(spec.get("source_template", {}).keys())},
+                     ensure_ascii=False, indent=2))
+    return 0
 
 
 def cmd_edit(args):
@@ -510,6 +552,13 @@ def main(argv=None):
     p_auto.add_argument("--out", default="/app/output")
     p_auto.add_argument("--source", nargs="*", default=[])
     p_auto.set_defaults(func=cmd_auto)
+
+    p_imp = sub.add_parser("import")
+    p_imp.add_argument("--pptx", required=True)
+    p_imp.add_argument("--spec-out", required=True)
+    p_imp.add_argument("--title")
+    p_imp.add_argument("--case-id")
+    p_imp.set_defaults(func=cmd_import)
 
     p = sub.add_parser("edit")
     p.add_argument("--spec", required=True)

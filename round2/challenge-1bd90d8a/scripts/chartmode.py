@@ -54,12 +54,14 @@ def chart_geometry(spec, metrics):
         if name not in series:
             series.append(name)
 
+    labels = {}
     values = {}
     errors = {}
     for row in data:
         key = (str(row.get("label")), str(row.get("series") or ""))
         if key in values:
             raise ValueError("duplicate category/series: %s / %s" % key)
+        labels[key] = str(row["value"]).strip()
         values[key] = _num(row.get("value"))
         err = _num(row.get("error"))
         if err is not None:
@@ -103,9 +105,12 @@ def chart_geometry(spec, metrics):
                 continue
             v = values[key]
             x = pad_l + ci * band + band * bar_gap / 2.0 + si * bar_w
+            if chart_type.startswith("line"):
+                x = pad_l + (ci + 0.5) * band - bar_w * 0.46
             bars.append({
+                "text": labels[key], "index": ci,
                 "category": cat, "series": name, "value": v,
-                "x": x, "w": max(2.0, bar_w * 0.92),
+                "x": x, "w": bar_w * 0.92,
                 "y0": y_of(0.0), "y1": y_of(v),
                 "color": palette[si % len(palette)],
                 "error": errors.get(key),
@@ -136,9 +141,22 @@ def chart_geometry(spec, metrics):
 
 
 def _fmt(value, decimals):
-    if abs(value - round(value)) < 1e-9:
-        return "%d" % round(value)
-    return ("%." + str(max(1, decimals + 1)) + "f") % value
+    return format(value, ".12g")
+
+
+def line_segments(geo):
+    """A missing observation interrupts the path for that series."""
+    for series in geo["series"]:
+        segment = []
+        for bar in geo["bars"]:
+            if bar["series"] != series:
+                continue
+            if segment and bar["index"] != segment[-1]["index"] + 1:
+                yield segment
+                segment = []
+            segment.append(bar)
+        if segment:
+            yield segment
 
 
 def chart_svg(geo, metrics):
@@ -158,9 +176,9 @@ def chart_svg(geo, metrics):
         '.axis-title{font-size:%0.2fpx;fill:#111111}'
         '.value{font-size:%0.2fpx;fill:#111111}'
         '.legend{font-size:%0.2fpx;fill:#222222}'
-        '.panel{font-size:10px;font-weight:bold;fill:#111111}'
-        '</style></defs>' % (5.6 / PT_TO_MM, 5.8 / PT_TO_MM, 6.4 / PT_TO_MM,
-                             5.2 / PT_TO_MM, 5.8 / PT_TO_MM))
+        '.panel{font-size:3.53px;font-weight:bold;fill:#111111}'
+        '</style></defs>' % (5.6 * PT_TO_MM, 5.8 * PT_TO_MM, 6.4 * PT_TO_MM,
+                             5.2 * PT_TO_MM, 5.8 * PT_TO_MM))
 
     x0 = geo["pad_l"]
     x1 = geo["pad_l"] + geo["plot_w"]
@@ -182,19 +200,18 @@ def chart_svg(geo, metrics):
 
     add('<g id="layer-series">')
     if geo["chart_type"].startswith("line"):
-        by_series = {}
-        for bar in geo["bars"]:
-            by_series.setdefault(bar["series"], []).append(bar)
-        for si, (name, bars) in enumerate(by_series.items()):
-            pts = []
-            for bar in sorted(bars, key=lambda b: geo["categories"].index(b["category"])):
-                cx = bar["x"] + bar["w"] / 2.0
-                pts.append((cx, bar["y1"]))
-            path = " ".join("%0.2f,%0.2f" % p for p in pts)
-            add('<polyline fill="none" stroke="%s" stroke-width="0.9" points="%s"/>'
-                % (bar["color"], path))
-            for p in pts:
-                add('<circle cx="%0.2f" cy="%0.2f" r="1.0" fill="%s"/>' % (p[0], p[1], bar["color"]))
+        for segment in line_segments(geo):
+            color = segment[0]["color"]
+            path = " ".join("%.3f,%.3f" % (b["x"] + b["w"] / 2, b["y1"]) for b in segment)
+            if len(segment) > 1:
+                add('<polyline fill="none" stroke="%s" stroke-width="0.32" points="%s"/>' % (color, path))
+            for bar in segment:
+                x = bar["x"] + bar["w"] / 2
+                if bar["error"]:
+                    low = geo["y_of"](bar["value"] - bar["error"])
+                    high = geo["y_of"](bar["value"] + bar["error"])
+                    add(f'<path d="M{x},{low} V{high} M{x-1},{low} h2 M{x-1},{high} h2" stroke="{color}" stroke-width="0.25"/>')
+                add('<circle cx="%.3f" cy="%.3f" r="0.8" fill="%s"/>' % (x, bar["y1"], color))
     else:
         for bar in geo["bars"]:
             y = min(bar["y0"], bar["y1"])
@@ -213,8 +230,8 @@ def chart_svg(geo, metrics):
                 add('<line class="tick" x1="%0.2f" y1="%0.2f" x2="%0.2f" y2="%0.2f"/>'
                     % (cx - 1.0, ey + half, cx + 1.0, ey + half))
             add('<text class="value" x="%0.2f" y="%0.2f" text-anchor="middle">%s</text>'
-                % (bar["x"] + bar["w"] / 2.0, min(bar["y0"], bar["y1"]) - 1.4,
-                   _esc(_fmt(bar["value"], geo["decimals"]))))
+                % (bar["x"] + bar["w"] / 2.0, geo["y_of"](bar["value"] + (bar["error"] or 0)) - 1.9,
+                   _esc(bar["text"])))
     add('</g>')
 
     if geo["y_title"]:
@@ -232,9 +249,9 @@ def chart_svg(geo, metrics):
         add('<g id="layer-legend">')
         for i, name in enumerate(names):
             add('<rect x="%0.2f" y="%0.2f" width="3.0" height="2.0" fill="%s"/>'
-                % (lx + i * 34.0, ly - 1.6, geo["palette"][i % len(geo["palette"])]))
+                % (lx + i * geo["plot_w"] / len(names), ly - 1.6, geo["palette"][i % len(geo["palette"])]))
             add('<text class="legend" x="%0.2f" y="%0.2f">%s</text>'
-                % (lx + i * 34.0 + 4.0, ly, _esc(name)))
+                % (lx + i * geo["plot_w"] / len(names) + 4.0, ly, _esc(name)))
         add('</g>')
 
     if geo["panel"]:
@@ -281,16 +298,12 @@ def chart_mpl(geo, out_png, out_pdf=None, out_tiff=None):
         ax.text(cx, bottom + 4.6, cat, fontsize=5.8, ha="center", va="center", color="#222222")
 
     if geo["chart_type"].startswith("line"):
-        by_series = {}
-        for bar in geo["bars"]:
-            by_series.setdefault(bar["series"], []).append(bar)
-        for name, bars in by_series.items():
-            ordered = sorted(bars, key=lambda b: geo["categories"].index(b["category"]))
-            xs = [b["x"] + b["w"] / 2.0 for b in ordered]
-            ys = [b["y1"] for b in ordered]
-            ax.plot(xs, ys, color=ordered[0]["color"], linewidth=0.9)
-            for x, y in zip(xs, ys):
-                ax.plot([x], [y], marker="o", markersize=1.6, color=ordered[0]["color"])
+        for segment in line_segments(geo):
+            xs = [b["x"] + b["w"] / 2 for b in segment]
+            ys = [b["y1"] for b in segment]
+            errors = [(b["error"] or 0) * geo["plot_h"] / (geo["ymax"] - geo["ymin"]) for b in segment]
+            ax.errorbar(xs, ys, yerr=errors if any(errors) else None, color=segment[0]["color"],
+                        marker="o", markersize=3.5, linewidth=0.9, capsize=2.5)
     else:
         for bar in geo["bars"]:
             y = min(bar["y0"], bar["y1"])
@@ -304,8 +317,8 @@ def chart_mpl(geo, out_png, out_pdf=None, out_tiff=None):
                 ax.plot([cx, cx], [ey - half, ey + half], color="#333333", linewidth=0.5)
                 ax.plot([cx - 1.0, cx + 1.0], [ey - half, ey - half], color="#333333", linewidth=0.5)
                 ax.plot([cx - 1.0, cx + 1.0], [ey + half, ey + half], color="#333333", linewidth=0.5)
-            ax.text(bar["x"] + bar["w"] / 2.0, min(bar["y0"], bar["y1"]) - 1.4,
-                    _fmt(bar["value"], geo["decimals"]), fontsize=5.2, ha="center",
+            ax.text(bar["x"] + bar["w"] / 2.0, geo["y_of"](bar["value"] + (bar["error"] or 0)) - 1.9,
+                    bar["text"], fontsize=5.2, ha="center",
                     va="center", color="#111111")
 
     if geo["y_title"]:
@@ -319,9 +332,9 @@ def chart_mpl(geo, out_png, out_pdf=None, out_tiff=None):
     if len(names) > 1:
         lx, ly = geo["pad_l"], geo["pad_t"] + geo["plot_h"] + 10.6
         for i, name in enumerate(names):
-            ax.add_patch(Rectangle((lx + i * 34.0, ly - 2.6), 3.0, 2.0,
+            ax.add_patch(Rectangle((lx + i * geo["plot_w"] / len(names), ly - 2.6), 3.0, 2.0,
                                    facecolor=geo["palette"][i % len(geo["palette"])]))
-            ax.text(lx + i * 34.0 + 4.0, ly, name, fontsize=5.8, ha="left", va="center")
+            ax.text(lx + i * geo["plot_w"] / len(names) + 4.0, ly, name, fontsize=5.8, ha="left", va="center")
 
     if geo["panel"]:
         ax.text(4.0, 5.0, geo["panel"], fontsize=10, fontweight="bold", ha="left", va="center")

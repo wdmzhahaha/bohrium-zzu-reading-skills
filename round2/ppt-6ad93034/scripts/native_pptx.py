@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from delivery import finalize
+from deck_audit import audit
 
 
 def presentation(path):
@@ -22,7 +24,7 @@ def describe(deck):
                 {"name": layout.name, "placeholders": [
                     {"index": p.placeholder_format.idx, "name": p.name,
                      "type": int(p.placeholder_format.type),
-                     "box_emu": [int(p.left), int(p.top), int(p.width), int(p.height)]}
+                     "box_emu": [p.left, p.top, p.width, p.height]}
                     for p in layout.placeholders]}
                 for layout in master.slide_layouts]}
                 for master in deck.slide_masters],
@@ -62,8 +64,24 @@ def add_template_slide(deck, item):
             from pptx.util import Pt
             for para in body.text_frame.paragraphs:
                 para.font.size = Pt(float(item["body_size"]))
+    # Optional source image occupies the right half of the original body placeholder.
+    if item.get("image"):
+        if body is None or not all([body.width, body.height]):
+            raise ValueError("image slides require a body placeholder with known dimensions")
+        image = Path(item["image"])
+        if not image.is_file():
+            raise ValueError(f"source image not found: {image}")
+        original_width = int(body.width)
+        body.width = int(original_width * 0.46)
+        left = int(body.left + original_width * 0.5)
+        picture = slide.shapes.add_picture(str(image), left, body.top)
+        scale = min(original_width * 0.5 / picture.width, body.height / picture.height)
+        picture.width, picture.height = int(picture.width * scale), int(picture.height * scale)
+        picture.top = int(body.top + (body.height - picture.height) / 2)
+        picture.name = str(item.get("image_source") or image.name)
     notes = [str(item.get("notes") or "")]
     notes.extend(str(e) for e in item.get("evidence") or [])
+    notes.extend(str(loc) for loc in item.get("evidence_locs") or [])
     slide.notes_slide.notes_text_frame.text = "\n".join(line for line in notes if line)
 
 
@@ -108,13 +126,19 @@ def render_preview(path):
     binary = shutil.which("soffice") or shutil.which("libreoffice")
     if not binary:
         return None
-    with tempfile.TemporaryDirectory() as temp:
-        profile = Path(temp, "profile").resolve().as_uri()
-        proc = subprocess.run([binary, f"-env:UserInstallation={profile}", "--headless",
-                               "--convert-to", "pdf", "--outdir", str(path.parent), str(path)],
-                              capture_output=True, timeout=90)
-    pdf = path.with_suffix(".pdf")
-    return pdf.name if proc.returncode == 0 and pdf.is_file() and pdf.stat().st_size else None
+    try:
+        with tempfile.TemporaryDirectory() as temp:
+            profile = Path(temp, "profile").resolve().as_uri()
+            proc = subprocess.run([binary, f"-env:UserInstallation={profile}", "--headless",
+                                   "--convert-to", "pdf", "--outdir", temp, str(path.resolve())],
+                                  capture_output=True, timeout=90)
+            pdf = Path(temp, path.stem + ".pdf")
+            if proc.returncode == 0 and pdf.is_file() and pdf.read_bytes().startswith(b"%PDF-"):
+                shutil.copyfile(pdf, path.with_suffix(".pdf"))
+                return pdf.name
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def cli():
@@ -127,6 +151,7 @@ def cli():
             sub.add_argument("--spec", type=Path, required=True)
             sub.add_argument("--out", type=Path, required=True)
             sub.add_argument("--case", type=Path)
+            sub.add_argument("--source", nargs="*", type=Path, default=[])
     args = parser.parse_args()
     deck = presentation(args.original)
     before = describe(deck)
@@ -162,13 +187,32 @@ def cli():
                                            for i, slide in enumerate(spec["slides"], 1)]
     outputs = {"pptx": output.name, "preview_pdf": preview}
     uncertainty = [] if preview else ["Render the native PPTX with the provided office renderer for inspection."]
-    contract = case.get("output_contract") or {}
-    supplied = spec.get("output_contract") or {}
+    if not report["size_unchanged"] or not report["master_layouts_unchanged"]:
+        uncertainty.append("Slide dimensions or master layout inventory changed.")
+    if args.command == "edit":
+        affected = {(change["slide"], change["shape_id"]): change["after"] for change in changes}
+        if len(before["slides"]) != len(after["slides"]):
+            uncertainty.append("Slide count changed during a local edit.")
+        for old, new in zip(before["slides"], after["slides"]):
+            expected = {shape["id"]: affected.get((old["index"], shape["id"]), shape["text"])
+                        for shape in old["shapes"]}
+            actual = {shape["id"]: shape["text"] for shape in new["shapes"]}
+            if expected != actual or old["layout"] != new["layout"]:
+                uncertainty.append(f"Unexpected change on slide {old['index']}.")
+        report["verified_text_edits"] = not any("Unexpected change" in u for u in uncertainty)
+    else:
+        changes.append({"step": "adapt", "template": args.original.name,
+                        "layouts": report["slide_layouts"]})
     result = {"case_id": case.get("case_id") or case.get("id") or spec.get("case_id"),
               "status": "partial" if uncertainty else "complete", "outputs": outputs,
               "template": report, "provenance": provenance,
               "change_log": changes, "uncertainty": uncertainty,
-              "output_contract": {key: supplied.get(key, value) for key, value in contract.items()}}
+              "sources": [args.original.name] + [p.name for p in args.source],
+              "slides": after["slides"], "output_contract": {}}
+    (args.out / "deck_spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf8")
+    result["deck_spec"] = "deck_spec.json"
+    audit(result, spec, case, args.out, args.source)
+    finalize(result, case, spec, args.out)
     (args.out / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
 
 

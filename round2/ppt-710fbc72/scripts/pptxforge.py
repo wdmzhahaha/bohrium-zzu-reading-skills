@@ -67,7 +67,7 @@ def _textbox(shape_id, name, x, y, w, h, paragraphs, anchor="t", wrap="square"):
         '<a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
         '<a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="%s" anchor="%s" lIns="0" tIns="0" '
         'rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>%s</p:txBody></p:sp>'
-        % (shape_id, escape(name), int(x), int(y), int(w), int(h), wrap, anchor,
+        % (shape_id, escape(name), _emu_pt(x), _emu_pt(y), _emu_pt(w), _emu_pt(h), wrap, anchor,
            "".join(paragraphs)))
 
 
@@ -77,7 +77,7 @@ def _rect(shape_id, name, x, y, w, h, color):
             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
             '<a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:ln><a:noFill/></a:ln>'
             '</p:spPr></p:sp>'
-            % (shape_id, escape(name), int(x), int(y), int(w), int(h), color))
+            % (shape_id, escape(name), _emu_pt(x), _emu_pt(y), _emu_pt(w), _emu_pt(h), color))
 
 
 class DeckLayout:
@@ -106,9 +106,15 @@ class DeckLayout:
         bullets = [str(b) for b in (raw.get("bullets") or [])]
         evidence = [str(e) for e in (raw.get("evidence") or [])]
         notes = str(raw.get("notes") or "")
+        locations = [str(loc) for loc in raw.get("evidence_locs") or [] if loc]
+        citation = " · ".join(dict.fromkeys(locations)) or " · ".join(evidence)
+        if len(citation) > 110:
+            citation = citation[:107].rstrip() + "…"
+        if evidence:
+            notes += "\n\n" + "\n".join(evidence + locations)
         kicker = str(raw.get("kicker") or "")
         return {"index": index, "layout": layout, "title": title, "bullets": bullets,
-                "evidence": evidence, "notes": notes, "kicker": kicker,
+                "evidence": evidence, "citation": citation, "notes": notes, "kicker": kicker,
                 "title_size": float(raw.get("title_size") or (28 if index else 32)),
                 "body_size": float(raw.get("body_size") or 18)}
 
@@ -138,7 +144,7 @@ def _slide_xml(lay, slide):
                                [_p(slide["title"] or lay.title, 34, True, text_color)]))
         sid += 1
         if slide["bullets"]:
-            shapes.append(_textbox(sid, "subtitle", margin, 300, lay.width_pt - 2 * margin, 90,
+            shapes.append(_textbox(sid, "subtitle", margin, 300, lay.width_pt - 2 * margin, 65,
                                    [_p(slide["bullets"][0], 18, False, muted)]))
             sid += 1
         if len(slide["bullets"]) > 1:
@@ -152,14 +158,14 @@ def _slide_xml(lay, slide):
                                    [_p(slide["kicker"].upper(), 11, True, accent)]))
             sid += 1
         shapes.append(_textbox(sid, "title", margin,
-                               62 if slide["kicker"] else 46,
-                               lay.width_pt - 2 * margin, 54,
+                               56 if slide["kicker"] else 40,
+                               lay.width_pt - 2 * margin, 80,
                                [_p(slide["title"], slide["title_size"], True, text_color)]))
         sid += 1
-        shapes.append(_rect(sid, "rule", margin, 126, 120, 3, accent))
+        shapes.append(_rect(sid, "rule", margin, 141, 120, 3, accent))
         sid += 1
 
-        body_top = 150.0
+        body_top = 164.0
         body_h = lay.height_pt - body_top - (56 if slide["evidence"] else 26)
         if slide["layout"] == "two_col" and len(slide["bullets"]) > 3:
             half = (len(slide["bullets"]) + 1) // 2
@@ -185,7 +191,7 @@ def _slide_xml(lay, slide):
         if slide["evidence"]:
             shapes.append(_textbox(sid, "evidence", margin, lay.height_pt - 44,
                                    lay.width_pt - 2 * margin, 30,
-                                   [_p("Evidence: " + "; ".join(slide["evidence"]), 11,
+                                   [_p(slide["citation"], 11,
                                        False, muted)]))
             sid += 1
 
@@ -216,7 +222,7 @@ def _notes_xml(slide):
             '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/>'
             '<a:t>%s</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>'
             '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>'
-            % escape(text))
+            % "</a:t></a:r></a:p><a:p><a:r><a:t>".join(escape(line) for line in text.split("\n")))
 
 
 def _theme_xml(theme):
@@ -389,6 +395,12 @@ def write_preview(lay, out_png_prefix, out_pdf=None, dpi=200):
     w_in = lay.w_emu / EMU_PER_INCH
     h_in = lay.h_emu / EMU_PER_INCH
     theme = lay.theme
+    from matplotlib import font_manager
+    available = {font.name for font in font_manager.fontManager.ttflist}
+    for family in ("Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "SimHei"):
+        if family in available:
+            plt.rcParams["font.family"] = [family, "DejaVu Sans"]
+            break
 
     def draw(fig, slide):
         ax = fig.add_axes([0, 0, 1, 1])
@@ -413,20 +425,26 @@ def write_preview(lay, out_png_prefix, out_pdf=None, dpi=200):
             ax.text(margin, 96 if slide["kicker"] else 82, slide["title"],
                     fontsize=slide["title_size"] * 0.75, fontweight="bold", va="center",
                     color="#" + theme["text"])
-            ax.add_patch(Rectangle((margin, 126), 120, 3, facecolor="#" + theme["accent1"]))
-            y = 168.0
+            ax.add_patch(Rectangle((margin, 141), 120, 3, facecolor="#" + theme["accent1"]))
+            y = 182.0
             line_h = slide["body_size"] * 1.5
-            for b in slide["bullets"]:
-                wrapped = _wrap(b, 96)
+            two_columns = slide["layout"] == "two_col" and len(slide["bullets"]) > 3
+            column_width = (lay.width_pt - 2 * margin - 30) / 2 if two_columns else lay.width_pt - 2 * margin
+            body_x = margin
+            for index, b in enumerate(slide["bullets"]):
+                if two_columns and index == (len(slide["bullets"]) + 1) // 2:
+                    body_x = margin + column_width + 30
+                    y = 182.0
+                wrapped = _wrap(b, max(8, int((column_width - 24) / (slide["body_size"] * 0.55))))
                 for k, line in enumerate(wrapped):
                     prefix = "• " if k == 0 else "   "
-                    ax.text(margin, y, prefix + line, fontsize=slide["body_size"] * 0.78,
+                    ax.text(body_x, y, prefix + line, fontsize=slide["body_size"] * 0.78,
                             va="center", color="#" + theme["text"])
                     y += line_h * 0.62
                 y += 6
             if slide["evidence"]:
                 ax.text(margin, lay.height_pt - 34,
-                        "Evidence: " + "; ".join(slide["evidence"]), fontsize=7.5,
+                        slide["citation"], fontsize=7.5,
                         va="center", color="#" + theme["muted"])
         return ax
 

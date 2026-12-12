@@ -1,6 +1,6 @@
 ---
 name: pathway-mechanism-forge
-description: Draw provenance-checked biological mechanism and pathway figures (生物机制图与通路图) from supplied paper material. Use when a case needs an activation/inhibition map, a signalling cascade, a compartment diagram or a pathway model where the direction of every arrow and the membership of every compartment must match the source text. Extracts entities, typed relations and compartments, refuses activation drawn where the source says inhibition, and ships an editable SVG plus journal-ready exports with one quote per element.
+description: "Draw provenance-checked biological mechanism and pathway figures (生物机制图与通路图) from supplied paper material. Use when a case needs an activation/inhibition map, a signalling cascade, a compartment diagram or a pathway model where the direction of every arrow and the membership of every compartment must match the source text. Extracts entities, typed relations and compartments, refuses activation drawn where the source says inhibition, and ships an editable SVG plus journal-ready exports with one quote per element."
 ---
 
 # Pathway mechanism forge
@@ -10,17 +10,46 @@ something the paper never said — inhibition drawn as activation, downstream pl
 upstream, containment drawn as sibling. This skill makes direction and membership
 first-class fields so they can be checked instead of eyeballed.
 
-## Competition execution
+## Run against the actual work order
+
+Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual
+files recursively and inspect each required source, including supplemental materials.
+Use /app/work for working copies. Run scripts by absolute path from there. The case
+takes precedence over example counts, sizes, language, style and file names.
+Create an initial deliverable early and inspect it before the final revision.
+Use the original output_contract as a checklist. In the spec, supply contract_values
+for case-specific fields with the requested types, including nested structures. Check
+the actual result.json after rendering. Correct every missing field or inaccurate
+mapping, verify every named path exists, and report remaining gaps as partial.
+Keep scientific interpretation separate from a successful file check.
+Use Python 3.9+ with the installed environment. All helper scripts are packaged here.
+No network or package installation is required. Use the provided PDF, OCR and rendering
+tools if an optional library is missing. Never use example content as case evidence.
+
+### Select the right editing path
+
+If an existing SVG needs only text changes, inspect its actual text slots first:
+    python /skills/weekly-skill/scripts/svg_edit.py /input/original.svg
+Use the real path. Write /app/work/edits.json with edits such as
+{"edits":[{"slot":"text-1.1","before":"exact text","after":"requested text","reason":"work order"}]}.
+Repeat the command with --spec /app/work/edits.json --case /input/case.json --out /app/output.
+This compares all text after saving and keeps the vector elements. Inspect both previews
+for clipping and complete any missing export with the provided renderer. For structure
+or data changes, keep the original data, edit a copy of the spec and render the revision.
+For new drawings, use the workflow below. Matplotlib handles PNG and PDF. Inspect the
+editable SVG separately at its intended size, including labels, arrows and legend.
+
+## Generate from a new specification
 
 Read `/input/case.json`, `/input/task.md`, then the actual material. Work in `/app/work`,
 deliver to `/app/output` with `result.json` keeping every `output_contract` key.
 
-1. `python scripts/schematic.py brief --case /input/case.json --material-dir /input`
+1. `python /skills/weekly-skill/scripts/schematic.py brief --case /input/case.json --material-dir /input`
 2. Write `figure_spec.json` (`figure.kind = mechanism_diagram`): one node per molecule,
    cell type, compartment or process; one edge per stated interaction.
 3. Render:
 
-       python scripts/schematic.py render --spec /app/work/figure_spec.json \
+       python /skills/weekly-skill/scripts/schematic.py render --spec /app/work/figure_spec.json \
            --out /app/output --case /input/case.json --source /input/<material files>
 
 4. Fix what the checks report instead of accepting it: `legend_completeness` fail means a
@@ -51,8 +80,8 @@ in `uncertainty` with the sentence that caused the doubt. Partial results stay p
 
 ## Minimal synthetic example
 
-    python scripts/schematic.py render --spec examples/minimal-spec.json \
-        --out /tmp/example --source examples/source-excerpt.md
+    python /skills/weekly-skill/scripts/schematic.py render --spec /skills/weekly-skill/examples/minimal-spec.json \
+        --out /tmp/example --source /skills/weekly-skill/examples/source-excerpt.md
 
 `examples/minimal-spec.json` is a synthetic M1-polarisation pathway with one feedback loop
 and two compartments. The output is an **illustrative example only**.
@@ -63,7 +92,7 @@ Do not leave `/app/output` empty. Run the built-in fallback, which derives a spe
 whatever the case input carries and marks the result `partial` with an explicit uncertainty
 line:
 
-    python scripts/schematic.py auto --case /input/case.json --out /app/output
+    python /skills/weekly-skill/scripts/schematic.py auto --case /input/case.json --out /app/output
 
 The fallback is reviewable, not authoritative: say in the reply that it is a partial draft.
 

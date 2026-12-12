@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from delivery import finalize
 
 from pdf_fallback import indexed_excerpt, pdf_text, source_materials
 
@@ -183,32 +184,25 @@ def wrap_text(text, max_mm, size_pt, metrics):
     text = str(text).strip()
     if not text:
         return [""]
-    tokens, buf = [], ""
-    for ch in text:
-        if CJK_RE.match(ch):
-            if buf:
-                tokens.append(buf)
-                buf = ""
-            tokens.append(ch)
-        elif ch == " ":
-            if buf:
-                tokens.append(buf)
-            tokens.append(" ")
-            buf = ""
-        else:
-            buf += ch
-    if buf:
-        tokens.append(buf)
-    lines, cur = [], ""
-    for tok in tokens:
-        cand = cur + tok
-        if cur and metrics.width_mm(cand, size_pt) > max_mm:
-            lines.append(cur.rstrip())
-            cur = "" if tok == " " else tok
-        else:
-            cur = cand
-    if cur.strip():
-        lines.append(cur.rstrip())
+    lines = []
+    for paragraph in text.splitlines():
+        current = ""
+        tokens = re.findall(r"[\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef]+|\s+", paragraph)
+        for token in tokens:
+            candidate = (current + token).lstrip()
+            if current.strip() and metrics.width_mm(candidate.rstrip(), size_pt) > max_mm:
+                lines.append(current.strip())
+                current = ""
+            if metrics.width_mm(token, size_pt) > max_mm:
+                for char in token:
+                    if current and metrics.width_mm(current + char, size_pt) > max_mm:
+                        lines.append(current)
+                        current = ""
+                    current += char
+            else:
+                current = (current + token).lstrip()
+        if current.strip():
+            lines.append(current.strip())
     return lines or [""]
 
 
@@ -378,6 +372,7 @@ def build_layout(spec, metrics, vgap=7.0):
     shrinks its font and boxes instead of running off the canvas.
     """
     lay = Layout(spec)
+    is_abstract = (spec.get("figure") or {}).get("kind") == "graphical_abstract"
     raw_nodes = spec.get("nodes") or []
     if not raw_nodes:
         raise SpecError("no nodes to draw")
@@ -411,7 +406,7 @@ def build_layout(spec, metrics, vgap=7.0):
             role = str(node.get("role") or "node")
             size = TEXT_STYLES["panel"]["size"] if role == "panel" else size_pt
             hint = float(node.get("width_mm") or 0)
-            natural = metrics.width_mm(label, size) + 6.0
+            natural = max(metrics.width_mm(line, size) for line in label.splitlines()) + 6.0
             want = max(box_min_w, min(box_max_w, hint or natural))
             lines = wrap_text(label, want - 4.0, size, metrics)
             if len(lines) > 3:
@@ -448,7 +443,8 @@ def build_layout(spec, metrics, vgap=7.0):
         return col_w, gaps, total
 
     fit = None
-    for size_pt, hgap in ((7.0, 12.0), (6.6, 11.0), (6.2, 10.0), (5.8, 9.0), (5.4, 8.0)):
+    options = ((9.0, 9.0), (8.0, 8.0), (7.0, 7.0)) if is_abstract else ()
+    for size_pt, hgap in options + ((7.0, 12.0), (6.6, 11.0), (6.2, 10.0), (5.8, 9.0), (5.4, 8.0)):
         size_nodes(size_pt)
         col_w, gaps, total = measure(hgap)
         if total <= avail:
@@ -458,7 +454,8 @@ def build_layout(spec, metrics, vgap=7.0):
         size_pt, hgap = 5.4, 8.0
         size_nodes(size_pt)
         col_w, gaps, total = measure(hgap)
-        shrink = avail / total if total else 1.0
+        # Only node widths shrink. Reserve the full measured space for arrow labels.
+        shrink = max(0, avail - sum(gaps)) / max(1, sum(col_w.values()))
         for nd in lay.nodes.values():
             nd["w"] = max(11.0, nd["w"] * shrink)
             nd["lines"] = wrap_text(nd["label"], nd["w"] - 4.0, nd["size"], metrics)
@@ -466,6 +463,11 @@ def build_layout(spec, metrics, vgap=7.0):
             nd["h"] = max(10.0, line_h * len(nd["lines"]) + 4.0)
         col_w, gaps, total = measure(hgap)
         fit = (size_pt, hgap, col_w, gaps, total)
+    if fit[4] > avail and len(columns) > 1:
+        remaining = avail - sum(fit[2].values())
+        if remaining >= (len(columns) - 1) * 3.5:
+            reduced = [remaining / (len(columns) - 1)] * (len(columns) - 1)
+            fit = (fit[0], fit[1], fit[2], reduced, avail)
     lay.node_size = fit[0]
     hgap = fit[1]
     col_w = fit[2]
@@ -591,7 +593,9 @@ def build_layout(spec, metrics, vgap=7.0):
         content_bottom = max(content_bottom, y1)
 
     # ---- edge routing -----------------------------------------------------
-    for edge in edges:
+    lay.height = max(lay.height, content_bottom + lay.margin) if (spec.get("figure") or {}).get("auto_height", True) else lay.height
+    for index, edge in enumerate(edges, 1):
+        edge["id"] = edge["id"] or f"link-{index}-{edge['from']}-{edge['to']}"
         src, dst = lay.nodes[edge["from"]], lay.nodes[edge["to"]]
         edge["points"] = _route(src, dst, layer, lay)
         edge["style"] = RELATION_STYLES[edge["type"]]
@@ -628,9 +632,11 @@ def build_layout(spec, metrics, vgap=7.0):
     lay.used_types = used
 
     # ---- canvas height ----------------------------------------------------
-    legend_h = 0.0
-    if lay.legend:
-        legend_h = 4.8 * max(1, math.ceil(len(lay.legend) / 3.0)) + 2.5
+    longest = max((metrics.width_mm(item["label"], TEXT_STYLES["legend"]["size"])
+                   for item in lay.legend), default=0.0)
+    lay.legend_cols = max(1, min(3, int(avail / (longest + 11.0))))
+    lay.legend_step = avail / lay.legend_cols
+    legend_h = 6.0 + 4.8 * math.ceil(len(lay.legend) / lay.legend_cols) if lay.legend else 0.0
     auto_h = bool((spec.get("figure") or {}).get("auto_height", True))
     if auto_h:
         lay.height = max(lay.height, content_bottom + legend_h + lay.margin)
@@ -642,6 +648,8 @@ def build_layout(spec, metrics, vgap=7.0):
 def _route(src, dst, layer, lay):
     """Orthogonal route that stays clear of entity boxes, with a plain elbow fallback."""
     normals = [(1, 0), (0, 1), (0, -1), (-1, 0)]
+    # Destination ports are ordered left, top, bottom, right.
+    incoming = [(-1, 0), (0, -1), (0, 1), (1, 0)]
     ports_src = [(src["x"] + src["w"], src["y"] + src["h"] / 2.0),
                  (src["x"] + src["w"] / 2.0, src["y"] + src["h"]),
                  (src["x"] + src["w"] / 2.0, src["y"]),
@@ -654,6 +662,20 @@ def _route(src, dst, layer, lay):
                  if nd["id"] not in (src["id"], dst["id"])]
     canvas = (lay.width, lay.height)
     stub = 2.2
+    if src is dst:
+        x, y = src["x"] + src["w"], src["cy"]
+        return [(x, y), (x + 4, y), (x + 4, src["y"] - 3),
+                (src["cx"], src["y"] - 3), (src["cx"], src["y"])]
+    # Route the returning half of a feedback pair on its own lane.
+    if any(e["from"] == dst["id"] and e["to"] == src["id"] for e in lay.edge_boxes):
+        lane_y = max(src["y"] + src["h"], dst["y"] + dst["h"]) + 4
+        lane = [ports_src[1], (src["cx"], lane_y), (dst["cx"], lane_y), ports_dst[2]]
+        if abs(src["cx"] - dst["cx"]) > 1 and lane_y < canvas[1] and not _count_hits(lane, obstacles):
+            return lane
+    if abs(src["cy"] - dst["cy"]) < 0.01 and ports_src[0][0] < ports_dst[0][0]:
+        direct = [ports_src[0], ports_dst[0]]
+        if not _count_hits(direct, obstacles):
+            return direct
     best = None
     for clearance in (1.4, 1.0, 0.7, 0.4):
         for i, p0 in enumerate(ports_src):
@@ -661,10 +683,10 @@ def _route(src, dst, layer, lay):
             if _point_blocked(s0, obstacles, 0.3):
                 continue
             for j, p1 in enumerate(ports_dst):
-                s1 = (p1[0] + normals[j][0] * stub, p1[1] + normals[j][1] * stub)
+                s1 = (p1[0] + incoming[j][0] * stub, p1[1] + incoming[j][1] * stub)
                 if _point_blocked(s1, obstacles, 0.3):
                     continue
-                core = _astar(s0, s1, obstacles, canvas, clearance=clearance)
+                core = _astar(s0, s1, obstacles + [src, dst], canvas, clearance=clearance)
                 if core is None:
                     continue
                 path = [p0] + core + [p1]
@@ -675,6 +697,8 @@ def _route(src, dst, layer, lay):
                              for k in range(len(path) - 1))
                 score = hits * 100.0 + length + len(path) * 2.0 \
                     + (0 if (i, j) == (0, 0) else 3.0)
+                if any(previous["points"][-1] == p1 for previous in lay.edge_boxes):
+                    score += 12.0
                 if best is None or score < best[0]:
                     best = (score, path)
         if best and best[0] < 100.0:
@@ -762,7 +786,7 @@ def _astar(p0, p1, obstacles, canvas, cell=1.5, clearance=1.2):
 
     start, goal = snap(p0), snap(p1)
     if start == goal:
-        return [p0, p1]
+        return [p0, (p0[0], p1[1]), p1]
     for cell_start in (start,):
         blocked[cell_start[0]][cell_start[1]] = False
     blocked[goal[0]][goal[1]] = False
@@ -808,9 +832,8 @@ def _astar(p0, p1, obstacles, canvas, cell=1.5, clearance=1.2):
         cur = came.get(cur)
     cells.reverse()
     points = [(cx * cell, cy * cell) for cx, cy in cells]
-    points[0] = p0
-    points[-1] = p1
-    return points
+    # Retain the actual port stubs, with orthogonal transitions to the routing grid.
+    return [p0, (points[0][0], p0[1])] + points + [(p1[0], points[-1][1]), p1]
 
 
 def _simplify(points):
@@ -860,9 +883,9 @@ def render_svg(spec, lay, metrics):
     add('<desc>Layered, editable schematic compiled from figure_spec.json. '
         'Every label is a text node; geometry is grouped per entity.</desc>')
     add('<defs><style>'
-        '.node-box{fill:#FFFFFF;stroke:#4D4D4D;stroke-width:0.5}'
-        '.node-emph{fill:#F2F7FB;stroke:#1F4E79;stroke-width:0.9}'
-        '.edge{fill:none;stroke:#333333;stroke-width:0.8}'
+        '.node-box{fill:#FFFFFF;stroke:#4D4D4D;stroke-width:0.176}'
+        '.node-emph{fill:#F2F7FB;stroke:#1F4E79;stroke-width:0.318}'
+        '.edge{fill:none;stroke:#333333;stroke-width:0.282}'
         '.group{fill:#FBFBFB;stroke:#7F7F7F;stroke-width:0.5;stroke-dasharray:3,1.5}'
         '.label{font-size:%0.2fpx;fill:#111111}'
         '.edge-label{font-size:%0.2fpx;fill:#333333}'
@@ -871,9 +894,9 @@ def render_svg(spec, lay, metrics):
         '.panel{font-size:%0.2fpx;font-weight:bold;fill:#111111}'
         '.title{font-size:%0.2fpx;font-weight:bold;fill:#111111}'
         '</style></defs>'
-        % (TEXT_STYLES["node"]["size"] / PT_TO_MM, TEXT_STYLES["edge"]["size"] / PT_TO_MM,
-           TEXT_STYLES["legend"]["size"] / PT_TO_MM, TEXT_STYLES["group"]["size"] / PT_TO_MM,
-           TEXT_STYLES["panel"]["size"] / PT_TO_MM, TEXT_STYLES["title"]["size"] / PT_TO_MM))
+        % (TEXT_STYLES["node"]["size"] * PT_TO_MM, TEXT_STYLES["edge"]["size"] * PT_TO_MM,
+           TEXT_STYLES["legend"]["size"] * PT_TO_MM, TEXT_STYLES["group"]["size"] * PT_TO_MM,
+           TEXT_STYLES["panel"]["size"] * PT_TO_MM, TEXT_STYLES["title"]["size"] * PT_TO_MM))
 
     add('<g id="layer-groups">')
     for group in lay.groups:
@@ -893,13 +916,13 @@ def render_svg(spec, lay, metrics):
         dash = ' stroke-dasharray="%s"' % style["dash"] if style.get("dash") else ""
         add('<g id="edge-%s">' % _esc(edge.get("id") or
                                      "%s-to-%s" % (edge["from"], edge["to"])))
-        add('<polyline class="edge" points="%s" stroke-width="%0.2f"%s/>'
-            % (pts, style.get("width", 0.8), dash))
+        add('<polyline class="edge" points="%s" style="stroke-width:%0.3f"%s/>'
+            % (pts, style.get("width", 0.8) * PT_TO_MM, dash))
         head = _head_path(edge["points"], style)
         if head and head[0] == "polygon":
             add('<polygon points="%s" fill="#333333"/>' % head[1])
         elif head and head[0] == "line":
-            add('<polyline points="%s" stroke="#333333" stroke-width="0.8" fill="none"/>' % head[1])
+            add('<polyline points="%s" stroke="#333333" stroke-width="0.282" fill="none"/>' % head[1])
         elif head and head[0] == "circle":
             cx, cy, r = [float(v) for v in head[1].split(",")]
             add('<circle cx="%0.2f" cy="%0.2f" r="%0.2f" fill="#333333"/>' % (cx, cy, r))
@@ -912,8 +935,8 @@ def render_svg(spec, lay, metrics):
                 % (mx - width / 2.0 - 0.4, my - 1.4 - size * PT_TO_MM * 0.75,
                    width + 0.8, size * PT_TO_MM * 1.5))
             add('<text class="edge-label" x="%0.2f" y="%0.2f" text-anchor="middle" '
-                'font-size="%0.2fpx">%s</text>'
-                % (mx, my - 1.4, size / PT_TO_MM, _esc(edge["label"])))
+                'style="font-size:%0.2fpx">%s</text>'
+                % (mx, my - 1.4, size * PT_TO_MM, _esc(edge["label"])))
         add('</g>')
     add('</g>')
 
@@ -927,8 +950,8 @@ def render_svg(spec, lay, metrics):
         block = line_h * len(nd["lines"])
         ty = nd["y"] + (nd["h"] - block) / 2.0 + nd["size"] * PT_TO_MM * 0.95
         for i, line in enumerate(nd["lines"]):
-            add('<text class="label" x="%0.2f" y="%0.2f" text-anchor="middle">%s</text>'
-                % (nd["cx"], ty + i * line_h, _esc(line)))
+            add('<text class="label" style="font-size:%0.3fpx" x="%0.2f" y="%0.2f" text-anchor="middle">%s</text>'
+                % (nd["size"] * PT_TO_MM, nd["cx"], ty + i * line_h, _esc(line)))
         add('</g>')
     add('</g>')
 
@@ -937,7 +960,7 @@ def render_svg(spec, lay, metrics):
     col = 0
     row_y = y
     for i, item in enumerate(lay.legend):
-        x = lay.margin + col * 58.0
+        x = lay.margin + col * lay.legend_step
         style = RELATION_STYLES.get(item["type"], RELATION_STYLES["activation"])
         add('<g id="legend-%s">' % _esc(item["type"]))
         add('<polyline class="edge" points="%0.2f,%0.2f %0.2f,%0.2f"%s/>'
@@ -947,7 +970,7 @@ def render_svg(spec, lay, metrics):
         if head and head[0] == "polygon":
             add('<polygon points="%s" fill="#333333"/>' % head[1])
         elif head and head[0] == "line":
-            add('<polyline points="%s" stroke="#333333" stroke-width="0.8" fill="none"/>' % head[1])
+            add('<polyline points="%s" stroke="#333333" stroke-width="0.282" fill="none"/>' % head[1])
         elif head and head[0] == "circle":
             cx, cy, r = [float(v) for v in head[1].split(",")]
             add('<circle cx="%0.2f" cy="%0.2f" r="%0.2f" fill="#333333"/>' % (cx, cy, r))
@@ -955,11 +978,11 @@ def render_svg(spec, lay, metrics):
             % (x + 7.5, row_y + 1.7, _esc(item["label"])))
         add('</g>')
         col += 1
-        if col >= 3:
+        if col >= lay.legend_cols:
             col = 0
             row_y += 4.6
     if lay.legend_kinds:
-        x = lay.margin + col * 58.0 if (lay.legend and col) else lay.margin
+        x = lay.margin + col * lay.legend_step if (lay.legend and col) else lay.margin
         row_y = row_y if col else row_y + (4.6 if lay.legend else 0.0)
     add('</g>')
 
@@ -975,7 +998,7 @@ def render_svg(spec, lay, metrics):
 
 def _svg_font(metrics):
     family = metrics.font_family(False) or "DejaVu Sans"
-    return _esc(family)
+    return _esc(family) + ", Noto Sans CJK SC, Microsoft YaHei, sans-serif"
 
 
 def _esc(value):
@@ -1041,7 +1064,7 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
     except Exception as exc:
         return {"written": written, "notes": ["matplotlib unavailable: %s" % exc]}
 
-    font = metrics.font_family(False) or "DejaVu Sans"
+    font = metrics.font_family(bool(CJK_RE.search(json.dumps(spec, ensure_ascii=False)))) or "DejaVu Sans"
     plt.rcParams["pdf.fonttype"] = 42          # embed TrueType, text stays selectable
     plt.rcParams["ps.fonttype"] = 42
     plt.rcParams["svg.fonttype"] = "none"
@@ -1103,7 +1126,7 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
 
     row_y, col = lay.legend_top, 0
     for item in lay.legend:
-        x = lay.margin + col * 58.0
+        x = lay.margin + col * lay.legend_step
         style = RELATION_STYLES.get(item["type"], RELATION_STYLES["activation"])
         ax.add_line(Line2D([x, x + 6.0], [row_y, row_y], color="#333333",
                            linewidth=style.get("width", 0.8),
@@ -1121,7 +1144,7 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
         ax.text(x + 7.5, row_y + 0.6, item["label"], fontsize=TEXT_STYLES["legend"]["size"],
                 family=font, ha="left", va="center", color="#222222", zorder=4)
         col += 1
-        if col >= 3:
+        if col >= lay.legend_cols:
             col = 0
             row_y += 4.6
 
@@ -1244,10 +1267,12 @@ def run_checks(spec, lay, source_text, export_info):
         add("node_overlap", "pass", "no node boxes overlap")
 
     # 5 text fits its box
+    metrics = TextMetrics()
     overflow = []
     for nd in nodes:
         line_h = nd["size"] * PT_TO_MM * 1.35
-        if line_h * len(nd["lines"]) > nd["h"] - 2.0:
+        if (line_h * len(nd["lines"]) > nd["h"] - 2.0 or
+                any(metrics.width_mm(line, nd["size"]) > nd["w"] - 1.0 for line in nd["lines"])):
             overflow.append(nd["id"])
     add("text_fit", "pass" if not overflow else "partial",
         "all labels fit their boxes" if not overflow
@@ -1292,6 +1317,8 @@ def run_checks(spec, lay, source_text, export_info):
 
 def inspect_exports(paths, lay):
     info = []
+    for missing in {"svg", "pdf", "png"} - {Path(path).suffix[1:].lower() for path in paths}:
+        info.append({"kind": missing, "status": "partial", "detail": "export unavailable"})
     for path in paths:
         p = Path(path)
         kind = p.suffix.lower().lstrip(".")
@@ -1488,7 +1515,7 @@ def render_chart_case(spec, outdir, case, sources, source_text, metrics):
     import chartmode
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    case_id = str(spec.get("case_id") or case.get("case_id") or case.get("id") or "case")
+    case_id = str(case.get("case_id") or case.get("id") or spec.get("case_id") or "case")
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "-",
                   str((spec.get("figure") or {}).get("name") or case_id))
     try:
@@ -1574,7 +1601,8 @@ def render_chart_case(spec, outdir, case, sources, source_text, metrics):
                            "label": str(row.get("label")),
                            "value": row.get("value"), "unit": row.get("unit") or geo["unit"],
                            "series": row.get("series") or "",
-                           "source": str(row.get("source") or "")})
+                           "source": str(row.get("source") or ""),
+                           "source_loc": row.get("source_loc"), "error": row.get("error")})
     uncertainty = ["%s: %s" % (c["check"], c["detail"])
                    for c in checks if c["status"] in {"partial", "unknown", "fail"}]
     uncertainty.extend(notes)
@@ -1611,6 +1639,9 @@ def render_chart_case(spec, outdir, case, sources, source_text, metrics):
                         "series": [s for s in geo["series"] if s],
                         "ticks": geo["ticks"], "y_range": [geo["ymin"], geo["ymax"]],
                         "totals_by_series": totals}}
+    result["provenance"] = provenance
+    finalize(result, case, spec, outdir)
+    status = result["status"]
     (outdir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
                                         encoding="utf-8")
     print(json.dumps({"status": status,
@@ -1630,7 +1661,7 @@ def cmd_render(args):
     outdir.mkdir(parents=True, exist_ok=True)
     case_path = Path(args.case) if args.case else None
     case = load_json(case_path) if case_path and case_path.exists() else {}
-    case_id = str(spec.get("case_id") or case.get("case_id") or case.get("id") or "case")
+    case_id = str(case.get("case_id") or case.get("id") or spec.get("case_id") or "case")
 
     sources = [Path(p) for p in (args.source or [])]
     source_text = collect_text(sources)
@@ -1689,6 +1720,11 @@ def cmd_render(args):
     contract = case.get("output_contract") or case.get("outputContract") or {}
     result = build_result(spec, lay, checks, worst, written, sources, case_id,
                           contract, notes + warnings, [], source_text)
+    result["connections"] = [
+        {"id": edge["id"], "from": edge["from"], "to": edge["to"], "type": edge["type"],
+         "label": edge["label"], "route_mm": edge["points"]} for edge in lay.edge_boxes]
+    result["canvas_mm"] = [lay.width, lay.height]
+    finalize(result, case, spec, outdir)
     result_path = outdir / "result.json"
     result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -1755,6 +1791,7 @@ def cmd_auto(args):
     materials = source_materials(material_dir, case_path, {".pdf", ".txt", ".md", ".csv", ".tsv", ".json"})
     text = collect_text(materials)
     spec, origin = _case_spec(case, text, getattr(args, "kind", None))
+    spec["draft"] = origin == "material-clauses"
     spec["case_id"] = spec.get("case_id") or case.get("case_id") or case.get("id") or "case"
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -1781,6 +1818,15 @@ def cmd_auto(args):
 def cmd_check(args):
     spec = load_json(args.spec)
     metrics = TextMetrics()
+    if _is_chart_spec(spec):
+        import chartmode
+        try:
+            geo = chartmode.chart_geometry(spec, metrics)
+        except ValueError as error:
+            print(json.dumps({"status": "invalid", "errors": [str(error)]}))
+            return 2
+        print(json.dumps({"status": "valid", "rows": len(geo["bars"]), "range": geo["ylim"]}))
+        return 0
     source_text = collect_text([Path(p) for p in (args.source or [])])
     errors, warnings = validate_spec(spec, source_text)
     if errors:
@@ -1799,12 +1845,28 @@ def cmd_edit(args):
     changes = []
     for edit in args.set or []:
         field, separator, value = edit.partition("=")
+        if field.startswith("figure."):
+            field = field.replace(".", ":", 1)
         parts = field.split(":")
         if not separator or len(parts) < 2:
             print("bad edit %r; expected node:<id>.<field>=<value> or figure.<field>=<value>"
                   % edit, file=sys.stderr)
             return 2
         kind, target = parts[0], parts[1]
+        if kind == "data":
+            match = re.fullmatch(r"(\d+)\.(value|label|series|unit|error|source|source_loc)", target)
+            if not match or not 1 <= int(match[1]) <= len(spec.get("data", [])):
+                print("use data:1.value or another existing one-based row and field", file=sys.stderr)
+                return 2
+            row = spec["data"][int(match[1]) - 1]
+            before = row.get(match[2])
+            if match[2] in {"value", "error"}:
+                import chartmode
+                if chartmode._num(value) is None or (match[2] == "error" and float(value) < 0):
+                    return 2
+            row[match[2]] = value
+            changes.append({"step": "edit", "element": field, "before": before, "after": value})
+            continue
         if kind == "figure":
             before = spec.setdefault("figure", {}).get(target)
             spec["figure"][target] = value
