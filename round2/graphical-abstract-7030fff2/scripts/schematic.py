@@ -1677,6 +1677,13 @@ def cmd_render(args):
     source_text = collect_text(sources)
     metrics = TextMetrics()
 
+    if spec.get("comparison"):
+        import comparison
+        try:
+            return comparison.render(spec,case,sources,outdir,metrics,args.tiff)
+        except (ValueError,KeyError,ImportError,OSError) as error:
+            print(json.dumps({"status":"invalid","reason":str(error)},ensure_ascii=False),file=sys.stderr)
+            return 2
     if _is_chart_spec(spec):
         return render_chart_case(spec, outdir, case, sources, source_text, metrics)
 
@@ -1744,6 +1751,21 @@ def cmd_render(args):
          "label": edge["label"], "route_mm": edge["points"]} for edge in lay.edge_boxes]
     result["canvas_mm"] = [lay.width, lay.height]
     audit_graph(result, spec, view, lay, source_text, norm_relation)
+    from claim_audit import audit
+    audit(result,spec,sources)
+    result["outputs"]["spec"]="figure_spec.json"
+    if files.get("tiff") in written:
+        result["outputs"]["tiff"]=Path(files["tiff"]).name
+    if files["png"] in written:
+        try:
+            from PIL import Image
+            with Image.open(files["png"]) as im:
+                im.thumbnail((320,3200))
+                im.save(outdir/"thumbnail.png")
+            result["outputs"]["thumbnail"]="thumbnail.png"
+        except (ImportError,OSError) as exc:
+            result["uncertainty"].append("thumbnail unavailable: "+str(exc))
+            result["status"]="partial" if result["status"]=="complete" else result["status"]
     finalize(result, case, spec, outdir)
     result_path = outdir / "result.json"
     result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1859,6 +1881,19 @@ def cmd_auto(args):
 
 def cmd_check(args):
     spec = load_json(args.spec)
+    if spec.get("comparison"):
+        import comparison
+        from claim_audit import check_claims
+        sources=[Path(p) for p in (args.source or [])]
+        try:
+            rows=comparison.bind(spec,sources)
+            mapping,issues=check_claims(spec,sources)
+        except (ValueError,KeyError) as exc:
+            print(json.dumps({"status":"invalid","reason":str(exc)}))
+            return 2
+        print(json.dumps({"status":"partial" if issues else "valid","comparison":rows,
+                          "claim_map":mapping,"issues":issues},ensure_ascii=False))
+        return 0
     metrics = TextMetrics()
     if _is_chart_spec(spec):
         import chartmode
@@ -1911,6 +1946,10 @@ def cmd_edit(args):
             continue
         if kind == "figure":
             before = spec.setdefault("figure", {}).get(target)
+            if target=="auto_height":
+                if value.lower() not in ("true","false"):
+                    return 2
+                value=value.lower()=="true"
             spec["figure"][target] = value
             changes.append({"step": "edit", "element": "figure", "field": target,
                             "before": before, "after": value})
@@ -1928,6 +1967,10 @@ def cmd_edit(args):
             before = item.get(key)
             if kind == "node" and sub in {"label", "kind", "source", "source_loc",
                                           "width_mm", "emphasis"}:
+                if key=="emphasis":
+                    if value.lower() not in ("true","false"):
+                        return 2
+                    value=value.lower()=="true"
                 item[key] = value
             elif kind == "group" and sub in {"label", "source"}:
                 item[key] = value
@@ -1943,7 +1986,17 @@ def cmd_edit(args):
             print("no %s with id %r" % (kind, target), file=sys.stderr)
             return 2
     spec.setdefault("change_log", []).extend(changes)
-    tmp = Path(args.out_spec or (args.spec))
+    if not changes:
+        print("specify at least one edit", file=sys.stderr)
+        return 2
+    tmp = Path(args.out_spec) if args.out_spec else Path(args.out)/"revised-spec.json"
+    if tmp.resolve()==Path(args.spec).resolve() or (args.render and
+            (Path(args.out)/"figure_spec.json").resolve()==Path(args.spec).resolve()):
+        print("keep the input spec separate from the revision",file=sys.stderr)
+        return 2
+    tmp.parent.mkdir(parents=True,exist_ok=True)
+    from claim_audit import digest
+    spec["parent_spec_sha256"]=digest(Path(args.spec))
     tmp.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"status": "edited", "changes": changes, "spec": str(tmp)},
                      ensure_ascii=False, indent=2))

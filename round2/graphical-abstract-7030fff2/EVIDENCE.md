@@ -1,79 +1,131 @@
-# Local synthetic verification
+# Local synthetic checks
 
-Run the example listed in SKILL.md. The local outcome below applies only to the provided synthetic inputs. Additional regression probes are described separately from the example.
+These checks use illustrative material only. The two commands in SKILL.md
+produce the comparison and graph examples. The additional probes below describe
+local variations, including negative controls. No formal cases or ratings are included.
 
-Four scientific roles, a separate comparator and the duration were read back from the exported SVG. The label reflow check covers headers as well as scientific text.
+1. Reverse the two CSV records without changing the specified order. The PNG
+   bytes remained identical in this environment. Duplicate the first record,
+   remove a group, or replace one % with g. Each variant was rejected.
+2. Replace 92 with 81.50 in the CSV only. The second mark became 45.477 mm
+   on the 120 mm canvas and the first stayed unchanged. The paper disagreement
+   was flagged for review.
+3. Interchange 92% and 48% in the graph labels while retaining their separate
+   original quotes. The earlier graph renderer accepted this sample. The current
+   claim check located both mismatches and reported partial status.
+4. Translate the four labelled claims and pass an additional nested contract field.
+   The requested case_id and nested value survived. The Chinese display used
+   Source Han Sans SC with regular weight substituted for bold on the test host.
+5. Change a nested SVG tspan and one fill, preserving another label and verifying
+   original bytes. Replaying edits.json reproduced revised.svg byte for byte.
+   The MuPDF fallback produced previews requiring visual review.
+
+## Observed local output excerpts
 
 ~~~json
 {
-  "status": "complete",
-  "outputs": {
-    "svg": "example-graphical-abstract.svg",
-    "png": "example-graphical-abstract.png",
-    "pdf": "example-graphical-abstract.pdf"
+  "compare": {
+    "status": "complete",
+    "outputs": {
+      "spec": "figure_spec.json",
+      "svg": "electrode.svg",
+      "pdf": "electrode.pdf",
+      "png": "electrode.png",
+      "thumbnail": "thumbnail.png"
+    },
+    "uncertainty": [],
+    "pixels": [
+      1417,
+      992
+    ],
+    "marks": [
+      {
+        "line": 2,
+        "group": "Bare",
+        "value": "48",
+        "unit": "%",
+        "length_mm": 26.784
+      },
+      {
+        "line": 3,
+        "group": "Coated",
+        "value": "92",
+        "unit": "%",
+        "length_mm": 51.336
+      }
+    ]
   },
-  "checks": [
-    {
-      "check": "label_provenance",
-      "status": "pass",
-      "detail": "all 5 labels appear verbatim in the supplied material"
+  "graph": {
+    "status": "complete",
+    "outputs": {
+      "svg": "example-graphical-abstract.svg",
+      "png": "example-graphical-abstract.png",
+      "pdf": "example-graphical-abstract.pdf",
+      "spec": "figure_spec.json",
+      "thumbnail": "thumbnail.png"
     },
-    {
-      "check": "relation_provenance",
-      "status": "pass",
-      "detail": "all 4 relation quotes located"
+    "uncertainty": []
+  },
+  "wrong": {
+    "status": "partial",
+    "outputs": {
+      "svg": "example-graphical-abstract.svg",
+      "png": "example-graphical-abstract.png",
+      "pdf": "example-graphical-abstract.pdf",
+      "spec": "figure_spec.json",
+      "thumbnail": "thumbnail.png"
     },
-    {
-      "check": "legend_completeness",
-      "status": "pass",
-      "detail": "legend matches the 3 relation types actually drawn"
+    "uncertainty": [
+      "nodes.product unsupported measurement: 48 %",
+      "nodes.old unsupported measurement: 92 %"
+    ]
+  },
+  "changed": {
+    "status": "partial",
+    "outputs": {
+      "spec": "figure_spec.json",
+      "svg": "electrode.svg",
+      "pdf": "electrode.pdf",
+      "png": "electrode.png",
+      "thumbnail": "thumbnail.png"
     },
-    {
-      "check": "node_overlap",
-      "status": "pass",
-      "detail": "no node boxes overlap"
+    "uncertainty": [
+      "table and group quote disagree or need unit review for Coated",
+      "result quote includes 92 % outside selected table values"
+    ],
+    "pixels": [
+      1417,
+      992
+    ]
+  },
+  "chinese": {
+    "status": "complete",
+    "outputs": {
+      "spec": "figure_spec.json",
+      "svg": "electrode.svg",
+      "pdf": "electrode.pdf",
+      "png": "electrode.png",
+      "thumbnail": "thumbnail.png"
     },
-    {
-      "check": "text_fit",
-      "status": "pass",
-      "detail": "all labels fit their boxes"
+    "uncertainty": [],
+    "pixels": [
+      1417,
+      992
+    ]
+  },
+  "rev": {
+    "status": "partial",
+    "outputs": {
+      "svg": "revised.svg",
+      "original": "original.svg",
+      "pdf": "revised.pdf",
+      "png": "revised.png",
+      "edit_spec": "edits.json"
     },
-    {
-      "check": "edge_collision",
-      "status": "pass",
-      "detail": "no relation line crosses an unrelated entity box"
-    },
-    {
-      "check": "editable_source",
-      "status": "pass",
-      "detail": "SVG keeps 5 entity groups and 13 text nodes; every label is selectable and regenerating from the spec re-renders the same layout"
-    },
-    {
-      "check": "export_svg",
-      "status": "pass",
-      "detail": "5003 bytes"
-    },
-    {
-      "check": "export_png",
-      "status": "pass",
-      "detail": "1984x1133 px at 300 dpi (expected width 1984 px, 168.0 mm)"
-    },
-    {
-      "check": "export_pdf",
-      "status": "pass",
-      "detail": "23321 bytes; TrueType fonts embedded (selectable text)"
-    },
-    {
-      "check": "structure_and_sources",
-      "status": "pass",
-      "detail": "Group centres and node quotations checked. Review semantics manually."
-    },
-    {
-      "check": "svg_readback",
-      "status": "pass",
-      "detail": "19 text elements, unique IDs and canvas bounds checked"
-    }
-  ],
-  "uncertainty": []
+    "uncertainty": [
+      "Inspect revised text bounds and inherited styles against the original at target size.",
+      "MuPDF fallback may simplify CSS, filters and fonts. Verify page scale and glyphs."
+    ]
+  }
 }
 ~~~

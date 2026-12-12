@@ -14,8 +14,8 @@
       "id": "input",
       "label": "Coated electrode",
       "kind": "material",
-      "source": "a coated electrode",
-      "source_loc": "abstract",
+      "source": "We report a coated electrode",
+      "source_loc": "source-excerpt.md, main paragraph",
       "role": "question",
       "heading": "Which electrode?"
     },
@@ -24,7 +24,7 @@
       "label": "Nitrate reduction\nat −0.8 V",
       "kind": "process",
       "source": "nitrate reduction at -0.8 V",
-      "source_loc": "results 3.2",
+      "source_loc": "source-excerpt.md, main paragraph",
       "group": "new",
       "role": "approach",
       "heading": "Method"
@@ -34,7 +34,7 @@
       "label": "Ammonia\n92% faradaic efficiency",
       "kind": "product",
       "source": "92% faradaic efficiency towards ammonia",
-      "source_loc": "results 3.3",
+      "source_loc": "source-excerpt.md, main paragraph",
       "group": "new",
       "emphasis": true,
       "role": "result",
@@ -45,7 +45,7 @@
       "label": "Bare electrode\n48% efficiency",
       "kind": "baseline",
       "source": "48% faradaic efficiency on the bare electrode",
-      "source_loc": "results 3.1",
+      "source_loc": "source-excerpt.md, main paragraph",
       "group": "ref",
       "label_variant_ok": true,
       "role": "baseline",
@@ -56,7 +56,7 @@
       "label": "Stable for 100 h",
       "kind": "result",
       "source": "The coated electrode operated stably for 100 h without loss of selectivity.",
-      "source_loc": "results 3.4",
+      "source_loc": "source-excerpt.md, main paragraph",
       "label_variant_ok": true,
       "role": "takeaway",
       "heading": "Durability"
@@ -104,7 +104,7 @@
       "contains": [
         "old"
       ],
-      "source": "the bare electrode serves as reference"
+      "source": "48% faradaic efficiency on the bare electrode"
     },
     {
       "id": "new",
@@ -113,7 +113,7 @@
         "step",
         "product"
       ],
-      "source": "the coated electrode is this work"
+      "source": "We report a coated electrode that drives electrochemical nitrate reduction at -0.8 V and reaches 92% faradaic efficiency towards ammonia, compared with 48% faradaic efficiency on the bare electrode."
     }
   ],
   "legend": []
