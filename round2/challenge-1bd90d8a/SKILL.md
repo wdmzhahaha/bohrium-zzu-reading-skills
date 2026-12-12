@@ -39,6 +39,14 @@ or data changes, keep the original data, edit a copy of the spec and render the 
 For new drawings, use the workflow below. Matplotlib handles PNG and PDF. Inspect the
 editable SVG separately at its intended size, including labels, arrows and legend.
 
+Prefer binding a long UTF-8 CSV or TSV using a top-level field such as
+    "table":{"file":"readings.csv","columns":{"label":"Condition","series":"Group","value":"Mean","error":"SD","unit":"Unit"}}
+Pass that file to render via --source. Map actual headers, omit absent optional fields.
+This replaces data on each render. Correct the source copy to regenerate. Inspect
+chart.marks against the source lines and hash. Use figure.error_type for symmetric
+errors (SD, SEM or unspecified if undocumented). Never infer significance. Split
+mixed units. For irregular numeric x spacing, asymmetric intervals or scatter,
+use a dedicated plotting script, preserve it and independently compare coordinates.
 Preserve a decimal string when the source gives trailing zeros. Quote the full row
 including its label, value and error in source, with the row number in source_loc.
 Record the error definition, n and denominator only if known. The command

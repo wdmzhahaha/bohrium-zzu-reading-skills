@@ -105,7 +105,8 @@
           "answer": "The reported observation stops at 100 h.",
           "locator": "paper-excerpt.md, paragraph 1"
         }
-      ]
+      ],
+      "caveat": "The excerpt supplies no uncertainty interval."
     }
   ]
 }

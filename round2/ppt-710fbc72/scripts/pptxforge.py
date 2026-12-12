@@ -105,7 +105,8 @@ class DeckLayout:
         title = str(raw.get("title") or "")
         bullets = [str(b) for b in (raw.get("bullets") or [])]
         evidence = [str(e) for e in (raw.get("evidence") or [])]
-        notes = str(raw.get("notes") or "")
+        from speaker import note_extras
+        notes = (str(raw.get("notes") or "")+"\n"+note_extras(raw)).strip()
         locations = [str(loc) for loc in raw.get("evidence_locs") or [] if loc]
         citation = " · ".join(dict.fromkeys(locations)) or " · ".join(evidence)
         if len(citation) > 110:

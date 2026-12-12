@@ -9,6 +9,15 @@ Template adaption is a contract, not a mood board: aspect ratio, palette, type s
 layout rules are checked, and the deck is rebuilt from the spec so each slide inherits them
 instead of being nudged by hand.
 
+## Delivery priorities
+
+Inspect the template before building. Select zero-based master_index and layout_index for repeated layout names, template_layout for its name, and body_index and image_index using actual placeholder IDs. Separate image regions preserve text width. Use title_size and body_size only when prescribed. Inspect all pages after export.
+Use slide fields transition and caveat (strings) and qa (list of objects with question,
+answer and locator). These go into actual notes and a timed speaker_guide.md. Check
+presentation_plan.json for unmatched measurements from common units and missing sources.
+For native template slides use verified images where needed. Never substitute a path
+string for an actual figure. Check the saved presentation visually before delivery.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

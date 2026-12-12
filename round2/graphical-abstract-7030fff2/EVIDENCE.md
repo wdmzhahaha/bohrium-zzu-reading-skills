@@ -1,13 +1,12 @@
-# Synthetic example verification
+# Local synthetic verification
 
-Input: examples/minimal-spec.json
-The invocation is in SKILL.md. These results are illustrative and use synthetic source material.
-The local run also exercised a separate case identifier and an additional structured output field.
+Run the example listed in SKILL.md. The local outcome below applies only to the provided synthetic inputs. Additional regression probes are described separately from the example.
 
-## Example output
+Four scientific roles, a separate comparator and the duration were read back from the exported SVG. The label reflow check covers headers as well as scientific text.
 
 ~~~json
 {
+  "status": "complete",
   "outputs": {
     "svg": "example-graphical-abstract.svg",
     "png": "example-graphical-abstract.png",
@@ -47,30 +46,34 @@ The local run also exercised a separate case identifier and an additional struct
     {
       "check": "editable_source",
       "status": "pass",
-      "detail": "SVG keeps 5 entity groups and 14 text nodes; every label is selectable and regenerating from the spec re-renders the same layout"
+      "detail": "SVG keeps 5 entity groups and 13 text nodes; every label is selectable and regenerating from the spec re-renders the same layout"
     },
     {
       "check": "export_svg",
       "status": "pass",
-      "detail": "5051 bytes"
+      "detail": "5003 bytes"
     },
     {
       "check": "export_png",
       "status": "pass",
-      "detail": "1417x1133 px at 300 dpi (expected width 1417 px, 120.0 mm)"
+      "detail": "1984x1133 px at 300 dpi (expected width 1984 px, 168.0 mm)"
     },
     {
       "check": "export_pdf",
       "status": "pass",
-      "detail": "22325 bytes; TrueType fonts embedded (selectable text)"
+      "detail": "23321 bytes; TrueType fonts embedded (selectable text)"
+    },
+    {
+      "check": "structure_and_sources",
+      "status": "pass",
+      "detail": "Group centres and node quotations checked. Review semantics manually."
     },
     {
       "check": "svg_readback",
       "status": "pass",
-      "detail": "20 text elements, unique IDs and canvas bounds checked"
+      "detail": "19 text elements, unique IDs and canvas bounds checked"
     }
   ],
-  "status": "complete",
   "uncertainty": []
 }
 ~~~

@@ -32,7 +32,7 @@ def _num(value):
 def chart_geometry(spec, metrics):
     data = spec.get("data") or []
     for row in data:
-        if not isinstance(row, dict) or not str(row.get("label") or "").strip() or _num(row.get("value")) is None:
+        if not isinstance(row, dict) or not str(row.get("label") if row.get("label") is not None else "").strip() or _num(row.get("value")) is None:
             raise ValueError("each chart row needs a category and a finite numeric value")
         if row.get("error") not in (None, "") and (_num(row["error"]) is None or _num(row["error"]) < 0):
             raise ValueError("error magnitudes must be finite nonnegative numbers")
@@ -45,6 +45,13 @@ def chart_geometry(spec, metrics):
     palette = PALETTES.get(str(fig.get("palette") or "okabe_ito"), PALETTES["okabe_ito"])
     chart_type = str(fig.get("chart_type") or "bar")
 
+    if chart_type not in {"bar", "line", "grouped_bar", "grouped-bar"}:
+        raise ValueError("choose bar or categorical line; use another renderer for other chart types")
+    units = {str(row.get("unit") or "").strip() for row in data}
+    if len(units) > 1:
+        raise ValueError("mixed or missing units: split panels or document an explicit conversion")
+    if any(r.get("error") not in ("", None) for r in data) and not fig.get("error_type"):
+        raise ValueError("supply figure.error_type from the source, or use 'unspecified' with uncertainty")
     categories, series = [], []
     for row in data:
         cat = str(row.get("label"))
@@ -54,6 +61,8 @@ def chart_geometry(spec, metrics):
         if name not in series:
             series.append(name)
 
+    if len(series) > len(palette) or (len(series)>1 and "" in series):
+        raise ValueError("supply distinct series names and enough colours or split panels")
     labels = {}
     values = {}
     errors = {}
@@ -124,6 +133,11 @@ def chart_geometry(spec, metrics):
     ticks = [i * step for i in range(first, last + 1)]
     decimals = max(0, -int(math.floor(math.log10(step)))) if step < 1 else 0
 
+    axis = str(fig.get("y_title") or "Value")
+    if unit and unit not in axis:
+        axis += f" ({unit})"
+    if errors:
+        axis += " ± " + str(fig["error_type"])
     return {
         "data": data, "categories": categories, "series": series,
         "values": values, "bars": bars, "ticks": ticks, "decimals": decimals,
@@ -133,7 +147,7 @@ def chart_geometry(spec, metrics):
         "ymin": ymin, "ymax": ymax, "y_of": y_of, "chart_type": chart_type,
         "palette": palette,
         "x_title": str(fig.get("x_title") or ""),
-        "y_title": str(fig.get("y_title") or (unit and "Value (%s)" % unit) or ""),
+        "y_title": axis,
         "panel": str(fig.get("panel") or ""),
         "title": str(fig.get("title") or ""),
         "ylim": (ymin, ymax),
@@ -366,3 +380,32 @@ def chart_mpl(geo, out_png, out_pdf=None, out_tiff=None):
 def _esc(value):
     return (str(value).replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace('"', "&quot;"))
+
+def bind_table(spec, paths):
+    """Read long-format data directly from one declared source."""
+    import csv
+    import hashlib
+    cfg = spec["table"]
+    files = [p for p in paths if p.name == cfg["file"] and p.suffix.lower() in (".csv",".tsv")]
+    if len(files) != 1:
+        raise ValueError("pass the exact CSV or TSV via --source once")
+    path = files[0]
+    columns = cfg["columns"]
+    if not {"label","value"} <= set(columns) or set(columns)-{"label","value","unit","error","series"}:
+        raise ValueError("map label and value, optionally unit, error and series")
+    lines = path.read_text(encoding="utf-8-sig").splitlines(keepends=True)
+    reader = csv.DictReader(lines, delimiter="\t" if path.suffix.lower()==".tsv" else ",")
+    names = reader.fieldnames or []
+    if len(names) != len(set(names)) or set(columns.values())-set(names):
+        raise ValueError("ambiguous headers or missing column")
+    data = []
+    for row in reader:
+        if None in row or None in row.values():
+            raise ValueError(f"ragged row at {reader.line_num}")
+        item = {key:row[name].strip() for key,name in columns.items()}
+        if "unit" not in item and cfg.get("unit"):
+            item["unit"] = cfg["unit"]
+        item.update(source_loc=f"{path.name} line {reader.line_num}", source=lines[reader.line_num-1].strip())
+        data.append(item)
+    spec["data"] = data
+    cfg["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()

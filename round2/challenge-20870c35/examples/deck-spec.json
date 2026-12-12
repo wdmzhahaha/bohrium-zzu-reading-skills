@@ -7,7 +7,9 @@
     "author": "Example author",
     "theme": "science_blue",
     "duration_min": 12,
-    "audience": "research group"
+    "audience": "research group",
+    "rehearsal": true,
+    "objective": "Evaluate the measured selectivity and the duration of supporting evidence."
   },
   "slides": [
     {
@@ -20,7 +22,8 @@
       "notes": "One sentence: this talk covers the electrode, the selectivity and the stability.",
       "evidence": [],
       "minutes": 0.5,
-      "evidence_locs": []
+      "evidence_locs": [],
+      "transition": "What was the comparator?"
     },
     {
       "layout": "bullets",
@@ -37,7 +40,8 @@
       "minutes": 2,
       "evidence_locs": [
         "paper-excerpt.md, paragraph 1"
-      ]
+      ],
+      "transition": "How did coating change selectivity?"
     },
     {
       "layout": "bullets",
@@ -56,7 +60,8 @@
       "evidence_locs": [
         "paper-excerpt.md, paragraph 1",
         "paper-excerpt.md, paragraph 1"
-      ]
+      ],
+      "transition": "How long was this observed?"
     },
     {
       "layout": "bullets",
@@ -73,7 +78,8 @@
       "minutes": 3,
       "evidence_locs": [
         "paper-excerpt.md, paragraph 1"
-      ]
+      ],
+      "transition": "What can this interval support?"
     },
     {
       "layout": "bullets",
@@ -99,7 +105,8 @@
           "answer": "The reported observation stops at 100 h.",
           "locator": "paper-excerpt.md, paragraph 1"
         }
-      ]
+      ],
+      "caveat": "The excerpt supplies no uncertainty interval."
     }
   ]
 }

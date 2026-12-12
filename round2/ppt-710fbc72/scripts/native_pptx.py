@@ -36,6 +36,12 @@ def describe(deck):
 
 def add_template_slide(deck, item):
     layouts = [layout for master in deck.slide_masters for layout in master.slide_layouts]
+    if "master_index" in item:
+        layouts = list(deck.slide_masters[int(item["master_index"])].slide_layouts)
+    if "layout_index" in item:
+        if "master_index" not in item:
+            raise ValueError("select master_index with layout_index")
+        layouts = [layouts[int(item["layout_index"])]]
     name = item.get("template_layout")
     if name:
         candidates = [layout for layout in layouts if layout.name == name]
@@ -53,6 +59,14 @@ def add_template_slide(deck, item):
     title.text = str(item.get("title") or "")
     bullets = [str(b) for b in item.get("bullets") or [] if b]
     body = next((p for p in slide.placeholders if int(p.placeholder_format.type) in {2, 4, 7}), None)
+    if "body_index" in item:
+        body = slide.placeholders[int(item["body_index"])]
+        if not body.has_text_frame or body.shape_id == title.shape_id:
+            raise ValueError("choose a text body placeholder different from title")
+    if item.get("title_size"):
+        from pptx.util import Pt
+        for para in title.text_frame.paragraphs:
+            para.font.size = Pt(float(item["title_size"]))
     if bullets and body is None:
         raise ValueError(f"layout {slide.slide_layout.name!r} has no editable body placeholder")
     if bullets:
@@ -71,15 +85,25 @@ def add_template_slide(deck, item):
         image = Path(item["image"])
         if not image.is_file():
             raise ValueError(f"source image not found: {image}")
-        original_width = int(body.width)
-        body.width = int(original_width * 0.46)
-        left = int(body.left + original_width * 0.5)
-        picture = slide.shapes.add_picture(str(image), left, body.top)
-        scale = min(original_width * 0.5 / picture.width, body.height / picture.height)
+        if "image_index" in item:
+            region = slide.placeholders[int(item["image_index"])]
+            if region.shape_id in (title.shape_id,body.shape_id):
+                raise ValueError("select a separate picture region")
+            left, top, width, height = region.left, region.top, region.width, region.height
+        else:
+            left, top = body.left + int(body.width/2), body.top
+            width, height = int(body.width/2), body.height
+            body.width = int(body.width*0.46)
+        if not all([width, height]):
+            raise ValueError("unknown picture region")
+        picture = slide.shapes.add_picture(str(image), left, top)
+        scale = min(width / picture.width, height / picture.height)
         picture.width, picture.height = int(picture.width * scale), int(picture.height * scale)
-        picture.top = int(body.top + (body.height - picture.height) / 2)
+        picture.left = int(left + (width-picture.width)/2)
+        picture.top = int(top + (height-picture.height)/2)
         picture.name = str(item.get("image_source") or image.name)
-    notes = [str(item.get("notes") or "")]
+    from speaker import note_extras
+    notes = [str(item.get("notes") or ""), note_extras(item)]
     notes.extend(str(e) for e in item.get("evidence") or [])
     notes.extend(str(loc) for loc in item.get("evidence_locs") or [])
     slide.notes_slide.notes_text_frame.text = "\n".join(line for line in notes if line)
@@ -104,12 +128,32 @@ def apply_edits(deck, operations):
         after = str(edit["after"])
         if before == after:
             raise ValueError(f"slide {index}, shape {shape.shape_id}: edit changes nothing")
-        # Reuse matching text runs when the exact match is contained in one run.
-        runs = [run for paragraph in shape.text_frame.paragraphs for run in paragraph.runs]
-        if len(runs) == 1 and len(shape.text_frame.paragraphs) == 1 and "\n" not in after:
-            runs[0].text = after
-        else:
-            shape.text = after
+        # Retain paragraph and run properties for all unchanged characters.
+        from difflib import SequenceMatcher
+        paragraphs = shape.text_frame.paragraphs
+        if len(paragraphs) != len(after.split("\n")):
+            raise ValueError("paragraph count differs; use a structural rebuild")
+        for para, replacement in zip(paragraphs, after.split("\n")):
+            if para.text == replacement:
+                continue
+            runs = list(para.runs)
+            original = "".join(r.text for r in runs)
+            if original != para.text:
+                raise ValueError("field or soft break requires a dedicated edit")
+            if not runs:
+                para.add_run().text = replacement
+                continue
+            owners = [j for j,r in enumerate(runs) for _ in r.text]
+            chunks = [""]*len(runs)
+            for mode,a,b,c,d in SequenceMatcher(None,original,replacement,autojunk=False).get_opcodes():
+                if mode=="equal":
+                    for k in range(a,b):
+                        chunks[owners[k]] += original[k]
+                elif mode!="delete":
+                    target = owners[min(a,len(owners)-1)] if owners else 0
+                    chunks[target] += replacement[c:d]
+            for r,chunk in zip(runs,chunks):
+                r.text = chunk
         reports.append({"slide": index, "shape_id": shape.shape_id, "before": before,
                         "after": after, "evidence": edit.get("evidence"),
                         "layout": slide.slide_layout.name})
@@ -181,6 +225,9 @@ def cli():
     deck.save(str(output))
     after = describe(presentation(output))
     report = copy_master_report(before, after)
+    report["page_diff"] = [{"page":i+1, "changed":old!=new,
+                            "layout_before":old["layout"], "layout_after":new["layout"]}
+                           for i,(old,new) in enumerate(zip(before["slides"],after["slides"]))] if args.command=="edit" else []
     preview = render_preview(output)
     case = json.loads(args.case.read_text(encoding="utf-8")) if args.case else {}
     provenance = changes if changes else [{"slide": i, "evidence": slide.get("evidence") or []}

@@ -1,13 +1,14 @@
-# Synthetic example verification
+# Local synthetic verification
 
-Input: examples/deck-spec.json
-The invocation is in SKILL.md. These results are illustrative and use synthetic source material.
-The local run also exercised a separate case identifier and an additional structured output field.
+Run the example listed in SKILL.md. The local outcome below applies only to the provided synthetic inputs. Additional regression probes are described separately from the example.
 
-## Example output
+The builder used the layout preview fallback because LibreOffice was unavailable here. WPS separately opened and exported all five actual slides. No text frame exceeded its height by more than two points in that check. This does not establish pixel equality with any other office engine.
+
+A separate synthetic two-column template used master 0 and layout 3. The first text placeholder kept its inherited width. The image was inside the second region on reopening. This test used a synthetic rectangle only to exercise placement.
 
 ~~~json
 {
+  "status": "partial",
   "outputs": {
     "pptx": "example-template-fit.pptx",
     "preview_pdf": "example-template-fit-preview.pdf",
@@ -18,6 +19,7 @@ The local run also exercised a separate case identifier and an additional struct
       "example-template-fit-preview-04.png",
       "example-template-fit-preview-05.png"
     ],
+    "speaker_guide": "speaker_guide.md",
     "presentation_plan": "presentation_plan.json"
   },
   "checks": [
@@ -67,11 +69,8 @@ The local run also exercised a separate case identifier and an additional struct
       "detail": "5 slides reopened in presentation order"
     }
   ],
-  "status": "partial",
   "uncertainty": [
     "Layout preview only. Office rendering unavailable or failed."
   ]
 }
 ~~~
-
-The automated build used the fallback layout preview. A separate WPS check opened the exported PPTX, rendered all five slides and measured text height against each shape. The final sample had no vertical overflow greater than 2 pt.

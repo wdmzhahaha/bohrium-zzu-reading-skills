@@ -2,13 +2,14 @@
   "case_id": "example-mechanism-not-a-formal-case",
   "figure": {
     "kind": "mechanism_diagram",
-    "width_mm": 170,
+    "width_mm": 190,
     "height_mm": 95,
     "dpi": 300,
     "palette": "okabe_ito",
     "panel": "a",
     "title": "",
-    "name": "example-mechanism"
+    "name": "example-mechanism",
+    "show_kinds": true
   },
   "nodes": [
     {

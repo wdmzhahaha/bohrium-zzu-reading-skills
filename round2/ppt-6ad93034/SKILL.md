@@ -8,6 +8,15 @@ description: "Generate and edit an editable academic .pptx from a slide spec (�
 Slides come from a spec, so "编辑" is a spec edit plus a rebuild. Nothing is hand-drawn,
 nothing is lost between revisions, and every slide keeps the claim → evidence → notes link.
 
+## Delivery priorities
+
+Use native_pptx.py edit for a text correction. Keep paragraph count constant. Unchanged words retain their runs. Check template.page_diff after reopening, including every unrequested page. Complex fields and structural changes require separate handling.
+Use slide fields transition and caveat (strings) and qa (list of objects with question,
+answer and locator). These go into actual notes and a timed speaker_guide.md. Check
+presentation_plan.json for unmatched measurements from common units and missing sources.
+For native template slides use verified images where needed. Never substitute a path
+string for an actual figure. Check the saved presentation visually before delivery.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

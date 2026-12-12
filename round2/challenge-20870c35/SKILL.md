@@ -8,6 +8,15 @@ description: "Organise supplied material into an academic talk and deliver it as
 Content organisation is decided before any slide exists: one arc, one claim per slide, and
 a minute budget that adds up. The deck is then a rendering of that plan.
 
+## Delivery priorities
+
+Set deck.rehearsal=true, deck.objective and audience. Give every nonfinal slide a transition. Include a focused question with answer and source locator plus a caveat for the main uncertainty. Read speaker_guide.md with a timer. Estimated reading time assumes 240 Chinese characters or 150 English words per minute and excludes discussion.
+Use slide fields transition and caveat (strings) and qa (list of objects with question,
+answer and locator). These go into actual notes and a timed speaker_guide.md. Check
+presentation_plan.json for unmatched measurements from common units and missing sources.
+For native template slides use verified images where needed. Never substitute a path
+string for an actual figure. Check the saved presentation visually before delivery.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

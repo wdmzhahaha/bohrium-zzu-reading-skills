@@ -9,6 +9,11 @@ A graphical abstract is not a shrunken figure: it is one sentence of science dra
 the fewest elements that still stay true to the source. This skill enforces the cap, keeps
 the reading direction single, and refuses decoration the paper does not support.
 
+## Scientific checks before delivery
+
+Assign role question, approach, result and takeaway to the respective nodes and a short heading in the requested language. Keep comparator, measurement and duration in their own source context. Check the four roles in result.json. Mark absent evidence explicitly.
+Keep label and source separate. Supply exact quotes and source_loc, including units. Review entity_inventory. Pattern checks are limited to simple direct clauses.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

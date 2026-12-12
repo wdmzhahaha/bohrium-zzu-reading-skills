@@ -3,7 +3,7 @@
   "figure": {
     "kind": "graphical_abstract",
     "name": "example-graphical-abstract",
-    "width_mm": 120,
+    "width_mm": 168,
     "height_mm": 96,
     "dpi": 300,
     "palette": "okabe_ito",
@@ -15,7 +15,9 @@
       "label": "Coated electrode",
       "kind": "material",
       "source": "a coated electrode",
-      "source_loc": "abstract"
+      "source_loc": "abstract",
+      "role": "question",
+      "heading": "Which electrode?"
     },
     {
       "id": "step",
@@ -23,7 +25,9 @@
       "kind": "process",
       "source": "nitrate reduction at -0.8 V",
       "source_loc": "results 3.2",
-      "group": "new"
+      "group": "new",
+      "role": "approach",
+      "heading": "Method"
     },
     {
       "id": "product",
@@ -32,24 +36,30 @@
       "source": "92% faradaic efficiency towards ammonia",
       "source_loc": "results 3.3",
       "group": "new",
-      "emphasis": true
+      "emphasis": true,
+      "role": "result",
+      "heading": "Selectivity"
     },
     {
       "id": "old",
       "label": "Bare electrode\n48% efficiency",
       "kind": "baseline",
-      "source": "the bare electrode reached 48% faradaic efficiency",
+      "source": "48% faradaic efficiency on the bare electrode",
       "source_loc": "results 3.1",
       "group": "ref",
-      "label_variant_ok": true
+      "label_variant_ok": true,
+      "role": "baseline",
+      "heading": "Comparator"
     },
     {
       "id": "cost",
       "label": "Stable for 100 h",
       "kind": "result",
-      "source": "stable operation for 100 h",
+      "source": "The coated electrode operated stably for 100 h without loss of selectivity.",
       "source_loc": "results 3.4",
-      "label_variant_ok": true
+      "label_variant_ok": true,
+      "role": "takeaway",
+      "heading": "Durability"
     }
   ],
   "edges": [

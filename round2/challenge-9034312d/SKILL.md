@@ -10,6 +10,11 @@ what, and what flows through it", technical routes answer "which stage produces 
 output, in what order". Both are auditable only if every block, port and stage comes from
 the source, so both are built from the same typed spec.
 
+## Scientific checks before delivery
+
+For repeated physical components use integer quantity or distinct IDs for independently connected units. Record named ports as a list of strings on each node. Use from_port and to_port together on an edge when specified. The renderer rejects unknown ports and prints the interface pair. Inspect each port pair and flow unit against the material.
+Keep label and source separate. Supply exact quotes and source_loc, including units. Review entity_inventory. Pattern checks are limited to simple direct clauses.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

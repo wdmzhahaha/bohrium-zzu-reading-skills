@@ -10,7 +10,8 @@
     "chart_type": "bar",
     "panel": "c",
     "x_title": "Treatment group",
-    "y_title": "Relative expression"
+    "y_title": "Relative expression",
+    "error_type": "SD"
   },
   "data": [
     {

@@ -9,6 +9,15 @@ The deck is generated from a JSON spec, so every slide is a claim, every claim p
 quote, and the .pptx is rebuilt from the spec rather than hand-patched. That is what makes
 "evidence mapping" and "follow-up edits" cheap.
 
+## Delivery priorities
+
+Use a located verbatim quote for each displayed measurement, comparator and time point. Add caveat for limits of inference and image_source for every figure. Inspect unmatched_measurements after building. A matching number does not prove that the population, direction or denominator is right.
+Use slide fields transition and caveat (strings) and qa (list of objects with question,
+answer and locator). These go into actual notes and a timed speaker_guide.md. Check
+presentation_plan.json for unmatched measurements from common units and missing sources.
+For native template slides use verified images where needed. Never substitute a path
+string for an actual figure. Check the saved presentation visually before delivery.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

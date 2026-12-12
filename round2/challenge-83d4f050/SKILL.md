@@ -10,6 +10,11 @@ something the paper never said — inhibition drawn as activation, downstream pl
 upstream, containment drawn as sibling. This skill makes direction and membership
 first-class fields so they can be checked instead of eyeballed.
 
+## Scientific checks before delivery
+
+Set figure.show_kinds=true and enter each verified kind (gene, protein, complex, cell) separately. Mark compartments with groups. Use transport for movement, binding for a binding event and modification with a specific label for modification. Review direct-clause conflicts in relation_review and trace each feedback direction in SVG and PDF.
+Keep label and source separate. Supply exact quotes and source_loc, including units. Review entity_inventory. Pattern checks are limited to simple direct clauses.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual

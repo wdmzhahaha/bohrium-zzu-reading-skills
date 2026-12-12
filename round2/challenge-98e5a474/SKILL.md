@@ -9,6 +9,11 @@ Turn source material into a figure a reviewer can audit: every entity and arrow 
 quote, the layout is generated from a spec (so one label edits without redrawing the
 whole figure), and the export set is checked before it ships.
 
+## Scientific checks before delivery
+
+Use containment from parent to child, or membership from child to parent. An explicit boundary is generated for a simple family. Check group_membership and relation_review. For nested boundaries or overlapping sets use named SVG layers by hand and inspect their stacking. Do not flatten hierarchy into a sequence.
+Keep label and source separate. Supply exact quotes and source_loc, including units. Review entity_inventory. Pattern checks are limited to simple direct clauses.
+
 ## Run against the actual work order
 
 Read /input/case.json and /input/task.md first. Copy the exact case_id. List the actual
@@ -31,6 +36,10 @@ If an existing SVG needs only text changes, inspect its actual text slots first:
     python /skills/weekly-skill/scripts/svg_edit.py /input/original.svg
 Use the real path. Write /app/work/edits.json with edits such as
 {"edits":[{"slot":"text-1.1","before":"exact text","after":"requested text","reason":"work order"}]}.
+For edits to existing explicit attributes, inspect IDs in XML, then add e.g.
+"attributes":[{"id":"inlet","attribute":"stroke","before":"#000000","after":"#005577"}]
+to the JSON. Numeric geometry, stroke-width and fill or stroke colours are supported.
+Inspect inherited CSS, transforms and every attached route visually after a move.
 Repeat the command with --spec /app/work/edits.json --case /input/case.json --out /app/output.
 This compares all text after saving and keeps the vector elements. Inspect both previews
 for clipping and complete any missing export with the provided renderer. For structure

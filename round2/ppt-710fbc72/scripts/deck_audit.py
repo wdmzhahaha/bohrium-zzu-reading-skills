@@ -127,6 +127,11 @@ def audit(result, spec, case, out, paths):
     result["audience"] = case.get("audience") or deck.get("audience")
     result["duration_min"] = round(elapsed, 3)
     result["slide_count"] = len(pages)
+    from speaker import review, note_extras
+    review(result, spec, out, ledger, issues)
+    for i,(slide,page) in enumerate(zip(plan,pages),1):
+        if normalize(note_extras(slide)) not in normalize(page["notes"]):
+            issues.append(f"slide {i}: missing transition or Q&A in saved speaker notes")
     result.setdefault("checks", []).append({"check": "pptx_readback", "status": "partial" if issues else "pass",
                                            "detail": issues or f"{len(pages)} slides reopened in presentation order"})
     result.setdefault("uncertainty", []).extend(issues)

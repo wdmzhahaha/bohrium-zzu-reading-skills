@@ -3,7 +3,7 @@
   "figure": {
     "kind": "apparatus_route",
     "name": "example-apparatus-route",
-    "width_mm": 160,
+    "width_mm": 185,
     "height_mm": 90,
     "dpi": 300,
     "palette": "okabe_ito",
@@ -16,13 +16,14 @@
       "kind": "component",
       "source": "feed reservoir (50 mL)",
       "source_loc": "methods 2.1",
-      "stage": 0
+      "stage": 0,
+      "quantity": 1
     },
     {
       "id": "pump",
       "label": "Syringe pump\n1.0 mL/min",
       "kind": "instrument",
-      "source": "syringe pump at 1.0 mL/min",
+      "source": "a syringe pump delivering 1.0 mL/min",
       "source_loc": "methods 2.1",
       "stage": 1
     },
@@ -39,7 +40,7 @@
       "id": "sampler",
       "label": "Inline sampler",
       "kind": "component",
-      "source": "an inline sampler draws 0.2 mL every 10 min",
+      "source": "an inline sampler that draws 0.2 mL every 10 min",
       "source_loc": "methods 2.3",
       "stage": 3
     },
@@ -47,7 +48,7 @@
       "id": "hplc",
       "label": "HPLC\nUV 254 nm",
       "kind": "instrument",
-      "source": "analysis on an HPLC with UV detection at 254 nm",
+      "source": "an HPLC with UV detection at 254 nm",
       "source_loc": "methods 2.4",
       "label_variant_ok": true,
       "stage": 4
@@ -56,7 +57,7 @@
       "id": "analysis",
       "label": "Conversion curve",
       "kind": "output",
-      "source": "conversion plotted against time on stream",
+      "source": "Peak areas were converted to conversion and plotted against time on stream.",
       "source_loc": "results 3.1",
       "label_variant_ok": true,
       "stage": 5

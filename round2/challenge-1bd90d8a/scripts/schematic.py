@@ -1640,6 +1640,13 @@ def render_chart_case(spec, outdir, case, sources, source_text, metrics):
                         "ticks": geo["ticks"], "y_range": [geo["ymin"], geo["ymax"]],
                         "totals_by_series": totals}}
     result["provenance"] = provenance
+    result["chart"]["marks"] = [{k:b[k] for k in ("category","series","text","error","color","x","w","y1")} for b in geo["bars"]]
+    result["chart"]["table"] = spec.get("table")
+    result["chart"]["error_type"] = spec["figure"].get("error_type")
+    if result["chart"]["error_type"] == "unspecified":
+        result["uncertainty"].append("Error definition absent from source")
+        if result["status"]=="complete":
+            result["status"]="partial"
     finalize(result, case, spec, outdir)
     status = result["status"]
     (outdir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
@@ -1667,6 +1674,9 @@ def cmd_render(args):
     source_text = collect_text(sources)
     metrics = TextMetrics()
 
+    if spec.get("table"):
+        import chartmode
+        chartmode.bind_table(spec, sources)
     if _is_chart_spec(spec):
         return render_chart_case(spec, outdir, case, sources, source_text, metrics)
 

@@ -1,13 +1,12 @@
-# Synthetic example verification
+# Local synthetic verification
 
-Input: examples/minimal-spec.json
-The invocation is in SKILL.md. These results are illustrative and use synthetic source material.
-The local run also exercised a separate case identifier and an additional structured output field.
+Run the example listed in SKILL.md. The local outcome below applies only to the provided synthetic inputs. Additional regression probes are described separately from the example.
 
-## Example output
+A membership relation generated a boundary whose two members were read back from layout coordinates. A separate ID-based SVG fill change left the text intact. The editor requires visual review for inherited styles and label fit.
 
 ~~~json
 {
+  "status": "complete",
   "outputs": {
     "svg": "example-m1-polarisation.svg",
     "png": "example-m1-polarisation.png",
@@ -52,17 +51,22 @@ The local run also exercised a separate case identifier and an additional struct
     {
       "check": "export_svg",
       "status": "pass",
-      "detail": "6244 bytes"
+      "detail": "6231 bytes"
     },
     {
       "check": "export_png",
       "status": "pass",
-      "detail": "2007x1633 px at 300 dpi (expected width 2008 px, 170.0 mm)"
+      "detail": "2007x1261 px at 300 dpi (expected width 2008 px, 170.0 mm)"
     },
     {
       "check": "export_pdf",
       "status": "pass",
-      "detail": "23856 bytes; TrueType fonts embedded (selectable text)"
+      "detail": "23837 bytes; TrueType fonts embedded (selectable text)"
+    },
+    {
+      "check": "structure_and_sources",
+      "status": "pass",
+      "detail": "Group centres and node quotations checked. Review semantics manually."
     },
     {
       "check": "svg_readback",
@@ -70,7 +74,6 @@ The local run also exercised a separate case identifier and an additional struct
       "detail": "16 text elements, unique IDs and canvas bounds checked"
     }
   ],
-  "status": "complete",
   "uncertainty": []
 }
 ~~~

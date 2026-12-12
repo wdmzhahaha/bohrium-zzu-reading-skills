@@ -1,13 +1,12 @@
-# Synthetic example verification
+# Local synthetic verification
 
-Input: examples/chart-spec.json
-The invocation is in SKILL.md. These results are illustrative and use synthetic source material.
-The local run also exercised a separate case identifier and an additional structured output field.
+Run the example listed in SKILL.md. The local outcome below applies only to the provided synthetic inputs. Additional regression probes are described separately from the example.
 
-## Example output
+A separate CSV test retained the literal 1.200 in chart.marks. Changing just one unit from mg to g prevented plotting on a shared axis. The bundled example identifies the one reported error as SD.
 
 ~~~json
 {
+  "status": "complete",
   "outputs": {
     "svg": "example-expression-chart.svg",
     "png": "example-expression-chart.png",
@@ -37,7 +36,7 @@ The local run also exercised a separate case identifier and an additional struct
     {
       "check": "export_svg",
       "status": "pass",
-      "detail": "3384 bytes"
+      "detail": "3397 bytes"
     },
     {
       "check": "export_png",
@@ -47,7 +46,7 @@ The local run also exercised a separate case identifier and an additional struct
     {
       "check": "export_pdf",
       "status": "pass",
-      "detail": "19693 bytes; TrueType fonts embedded (selectable text)"
+      "detail": "21508 bytes; TrueType fonts embedded (selectable text)"
     },
     {
       "check": "svg_readback",
@@ -55,7 +54,6 @@ The local run also exercised a separate case identifier and an additional struct
       "detail": "18 text elements, unique IDs and canvas bounds checked"
     }
   ],
-  "status": "complete",
   "uncertainty": []
 }
 ~~~

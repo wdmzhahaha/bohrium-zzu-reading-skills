@@ -43,7 +43,7 @@ PALETTES = {
 RELATION_STYLES = {
     "activation": {"head": "arrow", "dash": None, "width": 0.8},
     "promotion": {"head": "arrow", "dash": None, "width": 0.8},
-    "transport": {"head": "arrow", "dash": None, "width": 0.8},
+    "transport": {"head": "arrow", "dash": "4,1,1,1", "width": 0.8},
     "sequence": {"head": "arrow", "dash": None, "width": 0.8},
     "flow": {"head": "arrow", "dash": None, "width": 0.8},
     "inhibition": {"head": "bar", "dash": None, "width": 0.8},
@@ -415,7 +415,7 @@ def build_layout(spec, metrics, vgap=7.0):
             line_h = size * PT_TO_MM * 1.35
             height = max(10.0, line_h * len(lines) + 4.0)
             lay.nodes[nid] = {
-                "id": nid, "label": label, "lines": lines, "size": size,
+                "id": nid, "label": node.get("_original_label", label), "display": label, "lines": lines, "size": size,
                 "w": want, "h": height, "role": role,
                 "kind": str(node.get("kind") or ""), "group": node.get("group"),
                 "source": str(node.get("source") or ""),
@@ -458,7 +458,7 @@ def build_layout(spec, metrics, vgap=7.0):
         shrink = max(0, avail - sum(gaps)) / max(1, sum(col_w.values()))
         for nd in lay.nodes.values():
             nd["w"] = max(11.0, nd["w"] * shrink)
-            nd["lines"] = wrap_text(nd["label"], nd["w"] - 4.0, nd["size"], metrics)
+            nd["lines"] = wrap_text(nd["display"], nd["w"] - 4.0, nd["size"], metrics)
             line_h = nd["size"] * PT_TO_MM * 1.35
             nd["h"] = max(10.0, line_h * len(nd["lines"]) + 4.0)
         col_w, gaps, total = measure(hgap)
@@ -524,7 +524,7 @@ def build_layout(spec, metrics, vgap=7.0):
                 continue
             parents = [e["from"] for e in edges if e["to"] == nid and e["from"] in placed]
             target = (sum(placed[p] for p in parents) / float(len(parents))
-                      if parents else (row_cursor + len(col_nodes) / 2.0))
+                      if parents else 0.0)
             best = min(free, key=lambda r: (abs(r - target), r))
             placed[nid] = best
             free.remove(best)
@@ -862,8 +862,13 @@ def _head_path(points, style):
         return ("polygon",
                 "%0.3f,%0.3f %0.3f,%0.3f %0.3f,%0.3f" % (
                     x1, y1, bx + px * W, by + py * W, bx - px * W, by - py * W))
+    if head in {"bar", "dot"}:
+        # Keep the marker clear of opaque node fills and borders.
+        offset = 1.15 if head == "dot" else 0.95
+        x1 -= ux * offset
+        y1 -= uy * offset
     if head == "bar":
-        L = 1.6
+        L = 1.9
         return ("line", "%0.3f,%0.3f %0.3f,%0.3f" % (
             x1 + px * L, y1 + py * L, x1 - px * L, y1 - py * L))
     if head == "dot":
@@ -1086,7 +1091,7 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
     for edge in lay.edge_boxes:
         xs = [p[0] for p in edge["points"]]
         ys = [p[1] for p in edge["points"]]
-        dash = (0, (2, 1.5)) if edge["style"].get("dash") else "solid"
+        dash = (0, tuple(float(x)/PT_TO_MM for x in edge["style"]["dash"].split(","))) if edge["style"].get("dash") else "solid"
         ax.add_line(Line2D(xs, ys, color="#333333",
                            linewidth=edge["style"].get("width", 0.8),
                            linestyle=dash, zorder=2, solid_capstyle="butt"))
@@ -1130,7 +1135,7 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
         style = RELATION_STYLES.get(item["type"], RELATION_STYLES["activation"])
         ax.add_line(Line2D([x, x + 6.0], [row_y, row_y], color="#333333",
                            linewidth=style.get("width", 0.8),
-                           linestyle=(0, (2, 1.5)) if style.get("dash") else "solid",
+                           linestyle=(0, tuple(float(x)/PT_TO_MM for x in style["dash"].split(","))) if style.get("dash") else "solid",
                            zorder=3))
         head = _head_path([(x, row_y), (x + 6.0, row_y)], style)
         if head and head[0] == "polygon":
@@ -1141,6 +1146,9 @@ def render_mpl(spec, lay, metrics, out_png, out_pdf=None, out_tiff=None):
             pts = [tuple(float(v) for v in pair.split(",")) for pair in head[1].split()]
             ax.add_line(Line2D([p[0] for p in pts], [p[1] for p in pts],
                                color="#333333", linewidth=0.8, zorder=4))
+        elif head and head[0] == "circle":
+            cx, cy, radius = map(float, head[1].split(","))
+            ax.add_patch(Circle((cx, cy), radius, facecolor="#333333", zorder=4))
         ax.text(x + 7.5, row_y + 0.6, item["label"], fontsize=TEXT_STYLES["legend"]["size"],
                 family=font, ha="left", va="center", color="#222222", zorder=4)
         col += 1
@@ -1676,16 +1684,25 @@ def cmd_render(args):
                          ensure_ascii=False, indent=2), file=sys.stderr)
         return 2
 
-    lay = build_layout(spec, metrics)
+    from semantics import display, audit_graph
+    try:
+        view = display(spec, norm_relation)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    lay = build_layout(view, metrics)
     best = (_count_layout_hits(lay), lay)
     for extra in (10.0, 13.0):
         if best[0] == 0:
             break
-        trial = build_layout(spec, metrics, vgap=extra)
+        trial = build_layout(view, metrics, vgap=extra)
         hits = _count_layout_hits(trial)
         if hits < best[0]:
             best = (hits, trial)
     lay = best[1]
+    for nd in lay.nodes.values():
+        if "".join("".join(nd["lines"]).split()) != "".join(nd["display"].split()):
+            raise ValueError("missing wrapped label for " + nd["id"])
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(spec.get("figure", {}).get("name") or case_id))
     files = {"spec": str(outdir / ("figure_spec.json")),
              "svg": str(outdir / (stem + ".svg")),
@@ -1724,6 +1741,7 @@ def cmd_render(args):
         {"id": edge["id"], "from": edge["from"], "to": edge["to"], "type": edge["type"],
          "label": edge["label"], "route_mm": edge["points"]} for edge in lay.edge_boxes]
     result["canvas_mm"] = [lay.width, lay.height]
+    audit_graph(result, spec, view, lay, source_text, norm_relation)
     finalize(result, case, spec, outdir)
     result_path = outdir / "result.json"
     result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
